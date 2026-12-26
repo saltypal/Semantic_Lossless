@@ -131,6 +131,17 @@ def test_strength_zero_gives_the_faithful_picture():
     assert not torch.equal(out['final'], out['faithful'])
 
 
+def test_half_precision_as_on_the_gpu():
+    model, x = Salt(encoder={'wavelet': True, 'wide': True}).eval(), torch.rand(1, 3, 512, 512)
+    torch.nn.init.normal_(model.generator.finish.weight, std=.01)
+    results = []
+    for half in (False, True):
+        with torch.inference_mode(), torch.autocast('cpu', torch.float16, enabled=half):
+            results.append(model(x, torch.tensor([124]), torch.tensor([10.]), generator=torch.Generator().manual_seed(0)))
+    for k in results[0]:
+        assert (results[0][k] - results[1][k]).abs().max() < .03, k
+
+
 def test_prepared_pictures(data):
     index = json.loads((data / 'main/index.json').read_text())
     assert index['dropped_copies_of_test_pictures'] == ['DIV2K_train_HR/copy_of_kodak.png']
@@ -154,6 +165,10 @@ def test_all_three_stages_and_the_final_test(data, tmp_path, monkeypatch):
     training.train('hyper', data, tmp_path / 'hyper', small('hyper'), tmp_path / 'base/model.pt')
     training.train('gan', data, tmp_path / 'gan', small('gan'), tmp_path / 'hyper/model.pt')
     training.train('gan', data, tmp_path / 'plain', small('gan', 'use_hint=false'), tmp_path / 'base/model.pt')
+    # the GAN can also start before the hyperprior exists, and be continued on a newer base
+    training.train('gan', data, tmp_path / 'early', small('gan'), tmp_path / 'base/model.pt')
+    training.train('gan', data, tmp_path / 'late', small('gan', 'steps=2'), tmp_path / 'hyper/model.pt', warm=tmp_path / 'early/last.pt')
+    assert load(tmp_path / 'late/model.pt').hyperprior is not None
     base, final, plain = (load(tmp_path / k / 'model.pt') for k in ('base', 'gan', 'plain'))
     for k, v in base.base.state_dict().items():                 # later stages must leave the base alone
         assert torch.equal(v, final.base.state_dict()[k]) and torch.equal(v, plain.base.state_dict()[k])

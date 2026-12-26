@@ -62,11 +62,12 @@ Turn on **GPU T4 x2** and **Internet**. Attach the output of step 1. Set `RUN` b
 **If a run stops at the time limit,** attach its output to the same notebook and run it again. It continues by itself.'''),
          ('code', '''RUN = 'compare_plain'
 ENCODER = {}            # for 'base' only: {}, {'wavelet': True}, {'wide': True} or {'wavelet': True, 'wide': True}
-CHANGES = []            # normally empty. Example: ['batch=8']'''), ('code', GET_CODE), ('code', '''import json, torch
+CHANGES = []            # normally empty. Example: ['batch=8']
+HOURS = 10.5            # stop and save after this time'''), ('code', GET_CODE), ('code', '''import json, torch
 from pathlib import Path
 OPTIONS = {'plain': {}, 'wavelet': {'wavelet': True}, 'wide': {'wide': True}, 'both': {'wavelet': True, 'wide': True}}
 STAGE = {'hyper': 'hyper', 'gan': 'gan', 'gan_no_hint': 'gan'}.get(RUN, 'base')
-BEFORE = {'hyper': 'base', 'gan': 'hyper', 'gan_no_hint': 'base'}.get(RUN)
+BEFORE = {'hyper': ['base'], 'gan': ['hyper', 'base'], 'gan_no_hint': ['base']}.get(RUN, [])
 assert RUN in ('base', 'hyper', 'gan', 'gan_no_hint') or RUN.removeprefix('compare_') in OPTIONS, RUN
 gpus = torch.cuda.device_count()
 assert gpus, 'Turn on GPU T4 x2'
@@ -78,13 +79,12 @@ for f in found:                                     # the picture sets may sit i
 print('Picture sets:', sorted(p.name for p in data.iterdir()), '| GPUs:', gpus)
 assert (data / 'main').exists() and (data / 'validation').exists(), 'Attach the output of step 1'
 def newest(run, name):
-    files = [p for p in Path('/kaggle/input').rglob(name) if p.parent.name == run]
+    files = [p for p in Path('/kaggle/input').rglob('*.pt') if (p.parent.name, p.name) == (run, name) or p.name == f'{run}_{name}']
     return max(files, key=lambda p: torch.load(p, map_location='cpu', weights_only=True)['step'], default=None)
 out, resume = Path('/kaggle/working') / RUN, newest(RUN, 'last.pt')
-start = newest(BEFORE, 'model.pt') if BEFORE else None
-if BEFORE:
-    assert start, f'Attach the output of the finished run "{BEFORE}"'
-    assert torch.load(start, map_location='cpu', weights_only=True)['finished'], f'"{BEFORE}" is not finished yet'
+start = next((f for f in (newest(b, 'model.pt') for b in BEFORE) if f), None)
+warm = newest('warm_' + RUN, 'last.pt')             # an earlier hyperprior or GAN, trained on an older base
+assert start or not BEFORE, f'Attach the output of one of these runs: {BEFORE}'
 settings = list(CHANGES)
 if RUN.startswith('compare_'):
     settings += ['steps=20000', 'encoder=' + json.dumps(OPTIONS[RUN.removeprefix('compare_')])]
@@ -92,17 +92,17 @@ if RUN == 'base':
     settings += ['encoder=' + json.dumps(ENCODER)]
 if RUN == 'gan_no_hint':
     settings += ['use_hint=false']
-print('Continue from:', resume, '| Start from:', start, '| Settings:', settings)
+print('Continue from:', resume, '| Start from:', start, '| Warm start:', warm, '| Settings:', settings)
 if STAGE == 'gan' or RUN == 'base':
     run(sys.executable, '-m', 'pip', 'install', '-q', '--no-deps', 'lpips==0.1.4')'''),
          ('code', '''# Gate 0: learn 10 pictures by heart first. If this fails, stop: a long run would be wasted.
 if RUN == 'base' and resume is None:
     run(sys.executable, '-m', 'salt_jscc.learn_by_heart', '--data', data)'''),
          ('code', '''command = [sys.executable, '-m', 'torch.distributed.run', '--standalone', f'--nproc_per_node={gpus}', '-m', 'salt_jscc.train', STAGE,
-           '--data', data, '--out', out]
+           '--data', data, '--out', out, '--hours', HOURS]
 if resume: command += ['--resume', resume]
-elif start: command += ['--start', start]
-if start and resume: command += ['--start', start]
+elif warm: command += ['--warm', warm]
+if start: command += ['--start', start]
 run(*command, *(['--set', *settings] if settings else []))'''),
          ('code', '''# Results. Kodak is used only for finished runs, never to choose between them.
 rows = [json.loads(line) for line in (out / 'log.jsonl').read_text().splitlines()]

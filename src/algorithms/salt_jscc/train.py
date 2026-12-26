@@ -5,6 +5,9 @@
     python -m salt_jscc.train gan   --data DATA --out RUN --start HYPER/model.pt
     torchrun --nproc_per_node=2 -m salt_jscc.train base --data DATA --out RUN          # both Kaggle GPUs
 
+A GAN started from the base alone uses the true strength of the missing detail as its hint, so it can train while the
+hyperprior trains elsewhere. Afterwards train it briefly on the finished hyper stage with --warm GAN/last.pt.
+
 Continue an unfinished run with --resume OLD_RUN/last.pt. Crops, channel and noise depend only on the seed and the
 step, so a split run is the same as one long run. Change a setting with, for example, --set steps=1000 lr=1e-4.
 """
@@ -113,7 +116,8 @@ class HyperStage:
         guess = wrapped['main'](x, features, n).float()
         with torch.no_grad():
             h = self.nets['main']
-            h.mean.lerp_(guess.mean((0, 2, 3)), .01), h.std.lerp_(guess.std((0, 2, 3)).clamp_min(.1), .01)
+            if torch.isfinite(guess).all():
+                h.mean.lerp_(guess.mean((0, 2, 3)), .01), h.std.lerp_(guess.std((0, 2, 3)).clamp_min(.1), .01)
         return (torch.exp((target - guess).clamp(max=10)) + guess).mean(), {'off_by': (guess - target).abs().mean()}
 
     def finished(self, average):
@@ -126,8 +130,10 @@ class GanStage:
     def __init__(self, o, device, start):
         self.o, self.device = o, device
         self.salt, self.bands = load(start, device), Bands().to(device)
-        if o['use_hint'] and self.salt.hyperprior is None:
-            raise SystemExit('The GAN with a hint must start from a finished hyper stage')
+        self.truth = o['use_hint'] and self.salt.hyperprior is None     # hyperprior still in training: use the true strength
+        if self.truth:
+            self.salt = Salt(True, 'hyper', self.salt.base.settings).to(device).eval().requires_grad_(False)
+            self.salt.base.load_state_dict(load(start, device).base.state_dict())
         self.nets = {'main': Salt(o['use_hint'], 'gan').generator, 'judge': Judge()}
         self.looks = looks_distance('vgg', device)
 
@@ -137,7 +143,13 @@ class GanStage:
         with torch.no_grad():
             x0, z, features = s.base(x, n, snr, o['fading'])
             if o['use_hint']:
-                sent = s.hyperprior(x, features, n).float()
+                if self.truth:
+                    sent, h = missing_strength(self.bands, s.base, x, n), s.hyperprior
+                    if torch.isfinite(sent).all():
+                        first = float(h.mean.abs().sum()) == 0
+                        h.mean.lerp_(sent.mean((0, 2, 3)), 1. if first else .01), h.std.lerp_(sent.std((0, 2, 3)).clamp_min(.1), 1. if first else .01)
+                else:
+                    sent = s.hyperprior(x, features, n).float()
                 hint = s.hyperprior.from_link(channel(s.hyperprior.to_link(sent), snr, 1., o['fading']), snr)
             shown = hint if hint is not None else x0.new_zeros(len(x), 4, *(k // 16 for k in x.shape[-2:]))
         texture = wrapped['main'](x0, z, hint, snr).float()
@@ -196,7 +208,7 @@ def save(path, value):
     part.replace(path)
 
 
-def train(stage, data, out, o, start=None, resume=None, hours=10.5):
+def train(stage, data, out, o, start=None, resume=None, hours=10.5, warm=None):
     rank, world = int(os.environ.get('RANK', 0)), int(os.environ.get('WORLD_SIZE', 1))
     gpu, begun, out = torch.cuda.is_available(), time.monotonic(), Path(out)
     device = torch.device('cuda', int(os.environ.get('LOCAL_RANK', 0))) if gpu else torch.device('cpu')
@@ -218,6 +230,14 @@ def train(stage, data, out, o, start=None, resume=None, hours=10.5):
     optimizers = {k: torch.optim.AdamW(m.parameters(), o['lr'], betas=betas, weight_decay=1e-4) for k, m in nets.items()}
     scalers = {k: torch.amp.GradScaler('cuda', enabled=gpu) for k in nets}
     first, spent = 0, 0.
+    if warm and not resume:                         # networks from an earlier run, for example trained on an older base
+        old = torch.load(warm, map_location='cpu', weights_only=True)
+        if old['stage'] != stage:
+            raise SystemExit(f'--warm is a {old["stage"]} run, not {stage}')
+        for k in nets:
+            nets[k].load_state_dict(old['nets'][k])
+        nets['main'].load_state_dict(old['average']), average['main'].load_state_dict(old['average'])
+        del old
     if resume:
         old = torch.load(resume, map_location='cpu', weights_only=True)
         changed = [k for k in FIXED if k in o and old['options'].get(k) != o[k]]
@@ -257,7 +277,7 @@ def train(stage, data, out, o, start=None, resume=None, hours=10.5):
         scalers[name].update()
 
     log(stage=stage, pictures=len(pictures), first_step=first, gpus=world if gpu else 0, device=torch.cuda.get_device_name() if gpu else 'cpu', options=o)
-    sums, clock, saved, step = {}, time.monotonic(), time.monotonic(), first
+    sums, clock, saved, step, bad = {}, time.monotonic(), time.monotonic(), first, 0
     for step, x in enumerate(loader, first):
         torch.manual_seed((o['seed'] * 1_000_003 + step) * world + rank)
         x = to_float(x, device)
@@ -266,7 +286,8 @@ def train(stage, data, out, o, start=None, resume=None, hours=10.5):
                 g['lr'] = rate(o, step)
         with torch.autocast(device.type, torch.float16, enabled=gpu):
             loss, parts = work.loss(x, step, rank, wrapped)
-        if not torch.isfinite(loss):
+        bad = 0 if torch.isfinite(loss) else bad + 1
+        if bad > (50 if gpu else 0):                # on a GPU the scaler skips a single bad step by itself
             raise FloatingPointError(f'The loss is not a number at step {step}. Continue from last.pt with a smaller lr')
         improve('main', loss)
         if 'judge' in nets:
@@ -279,7 +300,7 @@ def train(stage, data, out, o, start=None, resume=None, hours=10.5):
             for a, b in zip(average['main'].state_dict().values(), nets['main'].state_dict().values()):
                 a.lerp_(b, 1 - keep_old)
         for k, v in parts.items():
-            sums[k] = sums.get(k, 0) + v.detach()
+            sums[k] = sums.get(k, 0) + v.detach().nan_to_num(0, 0, 0)
         step += 1
         if step % o['print_every'] == 0:
             took = time.monotonic() - clock
@@ -318,11 +339,12 @@ def main():
     p.add_argument('stage', choices=KINDS)
     p.add_argument('--data', required=True), p.add_argument('--out', required=True)
     p.add_argument('--start', help='model.pt of the stage before'), p.add_argument('--resume', help='last.pt of the same stage')
+    p.add_argument('--warm', help='last.pt of an earlier run of this stage: start from its networks, with a new schedule')
     p.add_argument('--hours', type=float, default=10.5), p.add_argument('--set', nargs='*', default=[], metavar='NAME=VALUE')
     a = p.parse_args()
     if a.stage != 'base' and not a.start:
-        p.error('--start is needed: the hyper stage starts from the base, the GAN from the hyper stage')
-    train(a.stage, a.data, a.out, options_for(a.stage, a.set), a.start, a.resume, a.hours)
+        p.error('--start is needed: the hyper stage starts from the base, the GAN from the hyper stage or the base')
+    train(a.stage, a.data, a.out, options_for(a.stage, a.set), a.start, a.resume, a.hours, a.warm)
 
 
 if __name__ == '__main__':

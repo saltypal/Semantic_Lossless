@@ -11,7 +11,7 @@ from .model import HINT, LENGTHS, MOST
 
 def keep(length, like):
     """1 for the base values that are sent, 0 for the rest. length: one number per picture."""
-    return (torch.arange(like.shape[1], device=like.device)[None] < length.view(-1, 1)).to(like.dtype)[:, :, None, None]
+    return (torch.arange(like.shape[1], device=like.device)[None] < length.view(-1, 1)).float()[:, :, None, None]
 
 
 def scale(values, mask):
