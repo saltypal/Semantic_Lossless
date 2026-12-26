@@ -14,22 +14,24 @@ import subprocess
 import tempfile
 
 HERE = Path(__file__).resolve().parent
-RUNS = ('compare_plain', 'compare_wavelet', 'compare_wide', 'compare_both', 'base', 'hyper', 'gan', 'gan_no_hint')
+RUNS = ('compare_plain', 'compare_wavelet', 'compare_wide', 'compare_both', 'base', 'hyper', 'gan', 'gan_no_hint', 'tpu_test', 'tpu_rehearsal')      # the rehearsal needs no TPU
 
 
 def build(run, user, encoder='{}', pictures=None, inputs=(), changes=(), hours=10.5, part='', files=()):
     """Returns the notebook with its settings filled in, and the Kaggle settings beside it."""
-    first = run in ('prepare', 'prepare_flickr')
-    book = json.loads((HERE / ('1_prepare_data.ipynb' if first else '2_train.ipynb')).read_text())
+    first, tpu = run in ('prepare', 'prepare_flickr'), run.startswith('tpu')
+    book = json.loads((HERE / ('1_prepare_data.ipynb' if first else '3_tpu.ipynb' if tpu else '2_train.ipynb')).read_text())
     cell = next(c for c in book['cells'] if c['cell_type'] == 'code')
     if first:
         cell['source'] = [f"SET = {'flickr' if run.endswith('flickr') else 'main'!r}"]
+    elif tpu:
+        cell['source'] = [line if not line.startswith('ENCODER') else f'ENCODER = {json.loads(encoder)!r}\n' for line in cell['source']]
     else:
         cell['source'] = [f'RUN = {run!r}\n', f'ENCODER = {json.loads(encoder)!r}\n', f'CHANGES = {list(changes)!r}\n', f'HOURS = {hours}']
     name = 'salt-' + run.replace('_', '-') + (f'-{part}' if part else '')
     earlier = [] if first else [pictures or f'{user}/salt-prepare', *inputs]
     return book, {'id': f'{user}/{name}', 'title': name, 'code_file': 'notebook.ipynb', 'language': 'python', 'kernel_type': 'notebook',
-                  'is_private': True, 'enable_gpu': not first, 'enable_internet': True, 'dataset_sources': ['daehoyang/flickr2k'] if first else list(files),
+                  'is_private': True, 'enable_gpu': not first and not tpu, 'enable_tpu': run == 'tpu_test', 'enable_internet': True, 'dataset_sources': ['daehoyang/flickr2k'] if first else list(files),
                   'kernel_sources': earlier, 'competition_sources': [], 'model_sources': []}
 
 
@@ -55,7 +57,7 @@ def main():
     signed_in = re.search(r'username: *(\S+)', found)
     if not signed_in or signed_in.group(1) != a.user:
         raise SystemExit(f'Signed in as {signed_in and signed_in.group(1)}, expected {a.user}. Nothing was started')
-    subprocess.run(['kaggle', 'kernels', 'push', '-p', folder, *(['--accelerator', 'NvidiaTeslaT4'] if settings['enable_gpu'] else [])], check=True)
+    subprocess.run(['kaggle', 'kernels', 'push', '-p', folder, *(['--accelerator', 'NvidiaTeslaT4'] if settings['enable_gpu'] else ['--accelerator', 'TpuV5E8'] if settings['enable_tpu'] else [])], check=True)
 
 
 if __name__ == '__main__':

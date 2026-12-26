@@ -1,4 +1,4 @@
-"""Writes the two Kaggle notebooks, pinned to one GitHub commit.
+"""Writes the three Kaggle notebooks, pinned to one GitHub commit.
 
     python Kaggle/salt_jscc_v1/build.py                 # pins the current commit; it must already be on GitHub to run
 """
@@ -117,14 +117,45 @@ if finished and RUN in ('base', 'gan', 'gan_no_hint') and (data / 'kodak').exist
     run(sys.executable, '-m', 'salt_jscc.evaluate', '--model', out / 'model.pt', '--data', data, '--set', 'kodak', '--out', out / 'test_kodak')''')]
 
 
-def notebook(cells, commit, gpu):
+TPU = [('markdown', '''# SALT-JSCC: the Swin stage on a TPU
+Backup for when no GPU is free. Turn on **TPU v5e-8** and **Internet**, and attach the output of step 1.
+Without a TPU it only rehearses: the same compiler on the processor, a few tiny steps.'''),
+       ('code', '''RUNS = {'speed16': ['steps=600', 'batch=16', 'check_pictures=8'], 'speed64': ['steps=600', 'batch=64', 'check_pictures=8']}
+ENCODER = {}
+HOURS = 0.7             # limit for each run'''), ('code', GET_CODE), ('code', '''import glob, json
+from pathlib import Path
+tpu = bool(glob.glob('/dev/accel*') or glob.glob('/dev/vfio/[0-9]*'))
+os.environ['PJRT_DEVICE'] = 'TPU' if tpu else 'CPU'
+test = 'import torch, torch_xla; print(torch.__version__, torch_xla.__version__)'
+if subprocess.run([sys.executable, '-c', test]).returncode:
+    run(sys.executable, '-m', 'pip', 'install', '-q', 'torch==2.8.0', 'torch_xla[tpu]==2.8.0' if tpu else 'torch_xla==2.8.0')
+    run(sys.executable, '-c', test)
+print('TPU:', tpu, '| processors:', os.cpu_count())
+data = Path('/tmp/data'); data.mkdir(exist_ok=True)
+for f in Path('/kaggle/input').rglob('index.json'):
+    if f.parent.name in ('main', 'validation', 'kodak') and not (data / f.parent.name).exists():
+        (data / f.parent.name).symlink_to(f.parent)
+assert (data / 'main').exists() and (data / 'validation').exists(), 'Attach the output of step 1\''''),
+       ('code', '''for name, settings in RUNS.items():
+    if not tpu:
+        settings = ['steps=12', 'batch=2', 'crop=128', 'print_every=3', 'check_pictures=1']
+    out = Path('/kaggle/working') / name
+    old = [p for p in Path('/kaggle/input').rglob('last.pt') if p.parent.name == name]
+    run(sys.executable, '-m', 'salt_jscc.train_tpu', '--data', data, '--out', out, '--hours', HOURS,
+        *(['--resume', old[0]] if old else []), '--set', *settings, 'encoder=' + json.dumps(ENCODER))
+    run(sys.executable, '-c', f"from salt_jscc.system import load; load('{out}/model.pt'); print('model.pt opens in the normal code')")
+    if not tpu:
+        break''')]
+
+
+def notebook(cells, commit, gpu, tpu=False):
     made = []
     for i, (kind, text) in enumerate(cells):
         if text is GET_CODE:
             text = text.replace('{commit}', commit).replace('{repo}', REPO)
         made.append({'cell_type': kind, 'id': f'cell{i}', 'metadata': {}, 'source': text.splitlines(keepends=True),
                      **({'execution_count': None, 'outputs': []} if kind == 'code' else {})})
-    kaggle = {'accelerator': 'nvidiaTeslaT4' if gpu else 'none', 'isInternetEnabled': True, 'isGpuEnabled': gpu, 'language': 'python', 'sourceType': 'notebook'}
+    kaggle = {'accelerator': 'nvidiaTeslaT4' if gpu else 'tpuV5e8' if tpu else 'none', 'isInternetEnabled': True, 'isGpuEnabled': gpu, 'language': 'python', 'sourceType': 'notebook'}
     return {'cells': made, 'metadata': {'kernelspec': {'display_name': 'Python 3', 'language': 'python', 'name': 'python3'}, 'kaggle': kaggle},
             'nbformat': 4, 'nbformat_minor': 5}
 
@@ -134,8 +165,8 @@ def main():
         ['git', 'log', '-1', '--format=%H', '--', ':/src/algorithms/salt_jscc'], cwd=HERE, check=True, capture_output=True, text=True).stdout.strip()
     if len(commit) != 40:
         raise SystemExit('Commit src/algorithms/salt_jscc first')
-    for name, cells, gpu in (('1_prepare_data', PREPARE, False), ('2_train', TRAIN, True)):
-        (HERE / f'{name}.ipynb').write_text(json.dumps(notebook(cells, commit, gpu), indent=1) + '\n')
+    for name, cells, gpu in (('1_prepare_data', PREPARE, False), ('2_train', TRAIN, True), ('3_tpu', TPU, False)):
+        (HERE / f'{name}.ipynb').write_text(json.dumps(notebook(cells, commit, gpu, name == '3_tpu'), indent=1) + '\n')
     print('Pinned to', commit)
 
 
