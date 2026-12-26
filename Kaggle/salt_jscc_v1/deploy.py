@@ -1,4 +1,5 @@
-"""Starts one of the notebooks on the Kaggle account that the command line is signed in to. Always private.
+"""Starts one of the notebooks on the Kaggle account that the command line is signed in to. Private, except
+the picture sets with --public: one account prepares them once and all accounts read them.
 
     python Kaggle/salt_jscc_v1/deploy.py prepare                      # step 1, no GPU
     python Kaggle/salt_jscc_v1/deploy.py compare_plain                # step 2, uses GPU hours
@@ -39,8 +40,12 @@ def main():
     p.add_argument('--inputs', nargs='*', default=[], help='earlier runs to continue or start from, USER/NAME'), p.add_argument('--dry', action='store_true')
     p.add_argument('--changes', nargs='*', default=[], help='for example steps=100000')
     p.add_argument('--hours', type=float, default=10.5), p.add_argument('--part', default='', help='added to the notebook name'), p.add_argument('--files', nargs='*', default=[], help='private datasets with weights')
+    p.add_argument('--public', action='store_true', help='only for prepare and prepare_flickr')
     a = p.parse_args()
+    if a.public and not a.run.startswith('prepare'):
+        p.error('Training runs and models stay private')
     book, settings = build(a.run, a.user, a.encoder, a.pictures, a.inputs, a.changes, a.hours, a.part, a.files)
+    settings['is_private'] = not a.public
     folder = Path(tempfile.mkdtemp(prefix='salt_deploy_'))
     (folder / 'notebook.ipynb').write_text(json.dumps(book)), (folder / 'kernel-metadata.json').write_text(json.dumps(settings, indent=1))
     print(json.dumps(settings, indent=1))
