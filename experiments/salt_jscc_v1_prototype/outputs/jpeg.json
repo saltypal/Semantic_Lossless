@@ -1,0 +1,1010 @@
+[
+ {
+  "picture": "kodim01",
+  "symbols": 27648,
+  "link": "best case",
+  "psnr": 22.88635590967457,
+  "lpips": 0.33509912714362144
+ },
+ {
+  "picture": "kodim01",
+  "symbols": 27648,
+  "link": "practical",
+  "psnr": 20.2216911306692,
+  "lpips": 0.4996934235095978
+ },
+ {
+  "picture": "kodim01",
+  "symbols": 52224,
+  "link": "best case",
+  "psnr": 25.305717508906707,
+  "lpips": 0.22686458006501198
+ },
+ {
+  "picture": "kodim01",
+  "symbols": 52224,
+  "link": "practical",
+  "psnr": 24.065472288737485,
+  "lpips": 0.27764034550637007
+ },
+ {
+  "picture": "kodim01",
+  "symbols": 76800,
+  "link": "best case",
+  "psnr": 26.9420863374501,
+  "lpips": 0.1488784239627421
+ },
+ {
+  "picture": "kodim01",
+  "symbols": 76800,
+  "link": "practical",
+  "psnr": 25.305717508906707,
+  "lpips": 0.22686458006501198
+ },
+ {
+  "picture": "kodim02",
+  "symbols": 27648,
+  "link": "best case",
+  "psnr": 29.066569377305527,
+  "lpips": 0.3086811820976436
+ },
+ {
+  "picture": "kodim02",
+  "symbols": 27648,
+  "link": "practical",
+  "psnr": 26.98722843704872,
+  "lpips": 0.4238129202276468
+ },
+ {
+  "picture": "kodim02",
+  "symbols": 52224,
+  "link": "best case",
+  "psnr": 31.54887432474124,
+  "lpips": 0.16479278006590903
+ },
+ {
+  "picture": "kodim02",
+  "symbols": 52224,
+  "link": "practical",
+  "psnr": 30.23497974075066,
+  "lpips": 0.23874926497228444
+ },
+ {
+  "picture": "kodim02",
+  "symbols": 76800,
+  "link": "best case",
+  "psnr": 32.97690310033828,
+  "lpips": 0.09743579383939505
+ },
+ {
+  "picture": "kodim02",
+  "symbols": 76800,
+  "link": "practical",
+  "psnr": 31.639599506533855,
+  "lpips": 0.15944080939516425
+ },
+ {
+  "picture": "kodim03",
+  "symbols": 27648,
+  "link": "best case",
+  "psnr": 30.000008560590715,
+  "lpips": 0.2593759251758456
+ },
+ {
+  "picture": "kodim03",
+  "symbols": 27648,
+  "link": "practical",
+  "psnr": 28.07319178159624,
+  "lpips": 0.36585565470159054
+ },
+ {
+  "picture": "kodim03",
+  "symbols": 52224,
+  "link": "best case",
+  "psnr": 33.37970082274291,
+  "lpips": 0.11528329644352198
+ },
+ {
+  "picture": "kodim03",
+  "symbols": 52224,
+  "link": "practical",
+  "psnr": 31.656502394952778,
+  "lpips": 0.1849501240067184
+ },
+ {
+  "picture": "kodim03",
+  "symbols": 76800,
+  "link": "best case",
+  "psnr": 35.276709765667995,
+  "lpips": 0.07078968151472509
+ },
+ {
+  "picture": "kodim03",
+  "symbols": 76800,
+  "link": "practical",
+  "psnr": 33.45076781227327,
+  "lpips": 0.11262899124994874
+ },
+ {
+  "picture": "kodim04",
+  "symbols": 27648,
+  "link": "best case",
+  "psnr": 28.45069637021641,
+  "lpips": 0.3563587972894311
+ },
+ {
+  "picture": "kodim04",
+  "symbols": 27648,
+  "link": "practical",
+  "psnr": 26.59625335253905,
+  "lpips": 0.4750519823282957
+ },
+ {
+  "picture": "kodim04",
+  "symbols": 52224,
+  "link": "best case",
+  "psnr": 31.20820448771574,
+  "lpips": 0.20127922017127275
+ },
+ {
+  "picture": "kodim04",
+  "symbols": 52224,
+  "link": "practical",
+  "psnr": 29.591863394080626,
+  "lpips": 0.28953414410352707
+ },
+ {
+  "picture": "kodim04",
+  "symbols": 76800,
+  "link": "best case",
+  "psnr": 32.94345026022602,
+  "lpips": 0.12766067124903202
+ },
+ {
+  "picture": "kodim04",
+  "symbols": 76800,
+  "link": "practical",
+  "psnr": 31.380919128578494,
+  "lpips": 0.19235403090715408
+ },
+ {
+  "picture": "kodim05",
+  "symbols": 27648,
+  "link": "best case",
+  "psnr": 20.59519145147999,
+  "lpips": 0.4078231770545244
+ },
+ {
+  "picture": "kodim05",
+  "symbols": 27648,
+  "link": "practical",
+  "psnr": 19.81857270509814,
+  "lpips": 0.46311633475124836
+ },
+ {
+  "picture": "kodim05",
+  "symbols": 52224,
+  "link": "best case",
+  "psnr": 23.949707229731864,
+  "lpips": 0.21427429001778364
+ },
+ {
+  "picture": "kodim05",
+  "symbols": 52224,
+  "link": "practical",
+  "psnr": 22.085362816111363,
+  "lpips": 0.31466476432979107
+ },
+ {
+  "picture": "kodim05",
+  "symbols": 76800,
+  "link": "best case",
+  "psnr": 25.578298127340574,
+  "lpips": 0.1385282762348652
+ },
+ {
+  "picture": "kodim05",
+  "symbols": 76800,
+  "link": "practical",
+  "psnr": 23.949707229731864,
+  "lpips": 0.21427429001778364
+ },
+ {
+  "picture": "kodim06",
+  "symbols": 27648,
+  "link": "best case",
+  "psnr": 24.839908228633192,
+  "lpips": 0.3637033300474286
+ },
+ {
+  "picture": "kodim06",
+  "symbols": 27648,
+  "link": "practical",
+  "psnr": 22.994191076744443,
+  "lpips": 0.47210964001715183
+ },
+ {
+  "picture": "kodim06",
+  "symbols": 52224,
+  "link": "best case",
+  "psnr": 27.603250798122833,
+  "lpips": 0.1933444789610803
+ },
+ {
+  "picture": "kodim06",
+  "symbols": 52224,
+  "link": "practical",
+  "psnr": 26.007868714469218,
+  "lpips": 0.27908192574977875
+ },
+ {
+  "picture": "kodim06",
+  "symbols": 76800,
+  "link": "best case",
+  "psnr": 29.32507231320955,
+  "lpips": 0.12310593924485147
+ },
+ {
+  "picture": "kodim06",
+  "symbols": 76800,
+  "link": "practical",
+  "psnr": 27.80295635044757,
+  "lpips": 0.1843520482070744
+ },
+ {
+  "picture": "kodim07",
+  "symbols": 27648,
+  "link": "best case",
+  "psnr": 27.26846035201834,
+  "lpips": 0.24471731204539537
+ },
+ {
+  "picture": "kodim07",
+  "symbols": 27648,
+  "link": "practical",
+  "psnr": 24.31152045312398,
+  "lpips": 0.3754533939063549
+ },
+ {
+  "picture": "kodim07",
+  "symbols": 52224,
+  "link": "best case",
+  "psnr": 31.1738315729538,
+  "lpips": 0.11370113445445895
+ },
+ {
+  "picture": "kodim07",
+  "symbols": 52224,
+  "link": "practical",
+  "psnr": 28.817749059122765,
+  "lpips": 0.19774706568568945
+ },
+ {
+  "picture": "kodim07",
+  "symbols": 76800,
+  "link": "best case",
+  "psnr": 33.341048641572705,
+  "lpips": 0.06443024496547878
+ },
+ {
+  "picture": "kodim07",
+  "symbols": 76800,
+  "link": "practical",
+  "psnr": 31.1738315729538,
+  "lpips": 0.11370113445445895
+ },
+ {
+  "picture": "kodim08",
+  "symbols": 27648,
+  "link": "best case",
+  "psnr": 20.62970282189749,
+  "lpips": 0.3593488484621048
+ },
+ {
+  "picture": "kodim08",
+  "symbols": 27648,
+  "link": "practical",
+  "psnr": null,
+  "lpips": null
+ },
+ {
+  "picture": "kodim08",
+  "symbols": 52224,
+  "link": "best case",
+  "psnr": 23.301345568713675,
+  "lpips": 0.20947810541838408
+ },
+ {
+  "picture": "kodim08",
+  "symbols": 52224,
+  "link": "practical",
+  "psnr": 21.33711293098182,
+  "lpips": 0.3279611226171255
+ },
+ {
+  "picture": "kodim08",
+  "symbols": 76800,
+  "link": "best case",
+  "psnr": 25.247677242024174,
+  "lpips": 0.1345620071515441
+ },
+ {
+  "picture": "kodim08",
+  "symbols": 76800,
+  "link": "practical",
+  "psnr": 23.301345568713675,
+  "lpips": 0.20947810541838408
+ },
+ {
+  "picture": "kodim09",
+  "symbols": 27648,
+  "link": "best case",
+  "psnr": 29.23945239326228,
+  "lpips": 0.350694197230041
+ },
+ {
+  "picture": "kodim09",
+  "symbols": 27648,
+  "link": "practical",
+  "psnr": 27.130714048442073,
+  "lpips": 0.390596404671669
+ },
+ {
+  "picture": "kodim09",
+  "symbols": 52224,
+  "link": "best case",
+  "psnr": 32.99451285112256,
+  "lpips": 0.19363333331421018
+ },
+ {
+  "picture": "kodim09",
+  "symbols": 52224,
+  "link": "practical",
+  "psnr": 31.077984230666125,
+  "lpips": 0.2569695422425866
+ },
+ {
+  "picture": "kodim09",
+  "symbols": 76800,
+  "link": "best case",
+  "psnr": 35.062228154806455,
+  "lpips": 0.14857930643483996
+ },
+ {
+  "picture": "kodim09",
+  "symbols": 76800,
+  "link": "practical",
+  "psnr": 33.251619390030264,
+  "lpips": 0.18789114034734666
+ },
+ {
+  "picture": "kodim10",
+  "symbols": 27648,
+  "link": "best case",
+  "psnr": 28.602938838798778,
+  "lpips": 0.306356986053288
+ },
+ {
+  "picture": "kodim10",
+  "symbols": 27648,
+  "link": "practical",
+  "psnr": 26.534167673556762,
+  "lpips": 0.40508859418332577
+ },
+ {
+  "picture": "kodim10",
+  "symbols": 52224,
+  "link": "best case",
+  "psnr": 32.046648588827814,
+  "lpips": 0.16890726890414953
+ },
+ {
+  "picture": "kodim10",
+  "symbols": 52224,
+  "link": "practical",
+  "psnr": 30.11675030501921,
+  "lpips": 0.247090395539999
+ },
+ {
+  "picture": "kodim10",
+  "symbols": 76800,
+  "link": "best case",
+  "psnr": 34.17570903225466,
+  "lpips": 0.10670631821267307
+ },
+ {
+  "picture": "kodim10",
+  "symbols": 76800,
+  "link": "practical",
+  "psnr": 32.18127669830779,
+  "lpips": 0.16296364879235625
+ },
+ {
+  "picture": "kodim11",
+  "symbols": 27648,
+  "link": "best case",
+  "psnr": 25.988917948140514,
+  "lpips": 0.3294681468978524
+ },
+ {
+  "picture": "kodim11",
+  "symbols": 27648,
+  "link": "practical",
+  "psnr": 23.799408957204705,
+  "lpips": 0.4398477505892515
+ },
+ {
+  "picture": "kodim11",
+  "symbols": 52224,
+  "link": "best case",
+  "psnr": 28.75549595485002,
+  "lpips": 0.1759024141356349
+ },
+ {
+  "picture": "kodim11",
+  "symbols": 52224,
+  "link": "practical",
+  "psnr": 26.96373736595902,
+  "lpips": 0.2695789346471429
+ },
+ {
+  "picture": "kodim11",
+  "symbols": 76800,
+  "link": "best case",
+  "psnr": 30.3503698131408,
+  "lpips": 0.11766280420124531
+ },
+ {
+  "picture": "kodim11",
+  "symbols": 76800,
+  "link": "practical",
+  "psnr": 28.75549595485002,
+  "lpips": 0.1759024141356349
+ },
+ {
+  "picture": "kodim12",
+  "symbols": 27648,
+  "link": "best case",
+  "psnr": 30.184528415324884,
+  "lpips": 0.24693262530490756
+ },
+ {
+  "picture": "kodim12",
+  "symbols": 27648,
+  "link": "practical",
+  "psnr": 28.085214565687973,
+  "lpips": 0.3490211237221956
+ },
+ {
+  "picture": "kodim12",
+  "symbols": 52224,
+  "link": "best case",
+  "psnr": 33.28195861049241,
+  "lpips": 0.12097382289357483
+ },
+ {
+  "picture": "kodim12",
+  "symbols": 52224,
+  "link": "practical",
+  "psnr": 31.59638750875773,
+  "lpips": 0.18058130168356
+ },
+ {
+  "picture": "kodim12",
+  "symbols": 76800,
+  "link": "best case",
+  "psnr": 34.98956182883034,
+  "lpips": 0.07966927508823574
+ },
+ {
+  "picture": "kodim12",
+  "symbols": 76800,
+  "link": "practical",
+  "psnr": 33.28195861049241,
+  "lpips": 0.12097382289357483
+ },
+ {
+  "picture": "kodim13",
+  "symbols": 27648,
+  "link": "best case",
+  "psnr": 20.771517179348482,
+  "lpips": 0.5533028561621904
+ },
+ {
+  "picture": "kodim13",
+  "symbols": 27648,
+  "link": "practical",
+  "psnr": 18.968917620300054,
+  "lpips": 0.6834505759179592
+ },
+ {
+  "picture": "kodim13",
+  "symbols": 52224,
+  "link": "best case",
+  "psnr": 22.797352505283357,
+  "lpips": 0.4016157779842615
+ },
+ {
+  "picture": "kodim13",
+  "symbols": 52224,
+  "link": "practical",
+  "psnr": 21.825682216453835,
+  "lpips": 0.48358834628015757
+ },
+ {
+  "picture": "kodim13",
+  "symbols": 76800,
+  "link": "best case",
+  "psnr": 24.074615789091055,
+  "lpips": 0.29452281817793846
+ },
+ {
+  "picture": "kodim13",
+  "symbols": 76800,
+  "link": "practical",
+  "psnr": 22.797352505283357,
+  "lpips": 0.4016157779842615
+ },
+ {
+  "picture": "kodim14",
+  "symbols": 27648,
+  "link": "best case",
+  "psnr": 23.919280377283872,
+  "lpips": 0.38131939619779587
+ },
+ {
+  "picture": "kodim14",
+  "symbols": 27648,
+  "link": "practical",
+  "psnr": 21.857884725921014,
+  "lpips": 0.5272774379700422
+ },
+ {
+  "picture": "kodim14",
+  "symbols": 52224,
+  "link": "best case",
+  "psnr": 26.304960840574807,
+  "lpips": 0.25455584935843945
+ },
+ {
+  "picture": "kodim14",
+  "symbols": 52224,
+  "link": "practical",
+  "psnr": 24.82598539042658,
+  "lpips": 0.3357807882130146
+ },
+ {
+  "picture": "kodim14",
+  "symbols": 76800,
+  "link": "best case",
+  "psnr": 28.097071336013066,
+  "lpips": 0.17117828177288175
+ },
+ {
+  "picture": "kodim14",
+  "symbols": 76800,
+  "link": "practical",
+  "psnr": 26.541359868183797,
+  "lpips": 0.2472464181482792
+ },
+ {
+  "picture": "kodim15",
+  "symbols": 27648,
+  "link": "best case",
+  "psnr": 28.46263787455067,
+  "lpips": 0.3166531790047884
+ },
+ {
+  "picture": "kodim15",
+  "symbols": 27648,
+  "link": "practical",
+  "psnr": 26.34407070420064,
+  "lpips": 0.42820123583078384
+ },
+ {
+  "picture": "kodim15",
+  "symbols": 52224,
+  "link": "best case",
+  "psnr": 31.42619397497001,
+  "lpips": 0.14909481862559915
+ },
+ {
+  "picture": "kodim15",
+  "symbols": 52224,
+  "link": "practical",
+  "psnr": 29.65061605570674,
+  "lpips": 0.23726929863914847
+ },
+ {
+  "picture": "kodim15",
+  "symbols": 76800,
+  "link": "best case",
+  "psnr": 33.10792808321554,
+  "lpips": 0.0943700335919857
+ },
+ {
+  "picture": "kodim15",
+  "symbols": 76800,
+  "link": "practical",
+  "psnr": 31.52722619081817,
+  "lpips": 0.1456631210166961
+ },
+ {
+  "picture": "kodim16",
+  "symbols": 27648,
+  "link": "best case",
+  "psnr": 28.430318928202322,
+  "lpips": 0.3207401046529412
+ },
+ {
+  "picture": "kodim16",
+  "symbols": 27648,
+  "link": "practical",
+  "psnr": 26.84341672684106,
+  "lpips": 0.4239371344447136
+ },
+ {
+  "picture": "kodim16",
+  "symbols": 52224,
+  "link": "best case",
+  "psnr": 31.291212130002574,
+  "lpips": 0.1686821263283491
+ },
+ {
+  "picture": "kodim16",
+  "symbols": 52224,
+  "link": "practical",
+  "psnr": 29.85021505246702,
+  "lpips": 0.24233102332800627
+ },
+ {
+  "picture": "kodim16",
+  "symbols": 76800,
+  "link": "best case",
+  "psnr": 33.03743800290283,
+  "lpips": 0.10730996262282133
+ },
+ {
+  "picture": "kodim16",
+  "symbols": 76800,
+  "link": "practical",
+  "psnr": 31.41392751917859,
+  "lpips": 0.16527374554425478
+ },
+ {
+  "picture": "kodim17",
+  "symbols": 27648,
+  "link": "best case",
+  "psnr": 27.982943260840784,
+  "lpips": 0.34255630522966385
+ },
+ {
+  "picture": "kodim17",
+  "symbols": 27648,
+  "link": "practical",
+  "psnr": 26.19693195639111,
+  "lpips": 0.4443459063768387
+ },
+ {
+  "picture": "kodim17",
+  "symbols": 52224,
+  "link": "best case",
+  "psnr": 31.251795671046377,
+  "lpips": 0.1720841326750815
+ },
+ {
+  "picture": "kodim17",
+  "symbols": 52224,
+  "link": "practical",
+  "psnr": 29.20421534032499,
+  "lpips": 0.2766283378005028
+ },
+ {
+  "picture": "kodim17",
+  "symbols": 76800,
+  "link": "best case",
+  "psnr": 33.16874509980343,
+  "lpips": 0.10368159227073193
+ },
+ {
+  "picture": "kodim17",
+  "symbols": 76800,
+  "link": "practical",
+  "psnr": 31.383831108227568,
+  "lpips": 0.16595645528286695
+ },
+ {
+  "picture": "kodim18",
+  "symbols": 27648,
+  "link": "best case",
+  "psnr": 24.045400869947713,
+  "lpips": 0.39212615974247456
+ },
+ {
+  "picture": "kodim18",
+  "symbols": 27648,
+  "link": "practical",
+  "psnr": 23.046983860497264,
+  "lpips": 0.46119432151317596
+ },
+ {
+  "picture": "kodim18",
+  "symbols": 52224,
+  "link": "best case",
+  "psnr": 26.47099678993388,
+  "lpips": 0.2519440595060587
+ },
+ {
+  "picture": "kodim18",
+  "symbols": 52224,
+  "link": "practical",
+  "psnr": 25.1978121230561,
+  "lpips": 0.32585821114480495
+ },
+ {
+  "picture": "kodim18",
+  "symbols": 76800,
+  "link": "best case",
+  "psnr": 28.045766494691776,
+  "lpips": 0.16919458610937
+ },
+ {
+  "picture": "kodim18",
+  "symbols": 76800,
+  "link": "practical",
+  "psnr": 26.47099678993388,
+  "lpips": 0.2519440595060587
+ },
+ {
+  "picture": "kodim19",
+  "symbols": 27648,
+  "link": "best case",
+  "psnr": 26.424627272964077,
+  "lpips": 0.4352882169187069
+ },
+ {
+  "picture": "kodim19",
+  "symbols": 27648,
+  "link": "practical",
+  "psnr": 24.94487671290896,
+  "lpips": 0.5021872147917747
+ },
+ {
+  "picture": "kodim19",
+  "symbols": 52224,
+  "link": "best case",
+  "psnr": 29.52544326449013,
+  "lpips": 0.2601419035345316
+ },
+ {
+  "picture": "kodim19",
+  "symbols": 52224,
+  "link": "practical",
+  "psnr": 27.8774861084037,
+  "lpips": 0.3558609811589122
+ },
+ {
+  "picture": "kodim19",
+  "symbols": 76800,
+  "link": "best case",
+  "psnr": 31.38304288840882,
+  "lpips": 0.17787006590515375
+ },
+ {
+  "picture": "kodim19",
+  "symbols": 76800,
+  "link": "practical",
+  "psnr": 29.671930073551344,
+  "lpips": 0.2526568598113954
+ },
+ {
+  "picture": "kodim20",
+  "symbols": 27648,
+  "link": "best case",
+  "psnr": 29.246617285636813,
+  "lpips": 0.2087301118299365
+ },
+ {
+  "picture": "kodim20",
+  "symbols": 27648,
+  "link": "practical",
+  "psnr": 27.46898495293655,
+  "lpips": 0.28318727761507034
+ },
+ {
+  "picture": "kodim20",
+  "symbols": 52224,
+  "link": "best case",
+  "psnr": 32.469334124441176,
+  "lpips": 0.08647086238488555
+ },
+ {
+  "picture": "kodim20",
+  "symbols": 52224,
+  "link": "practical",
+  "psnr": 30.64601995299341,
+  "lpips": 0.15463792020455003
+ },
+ {
+  "picture": "kodim20",
+  "symbols": 76800,
+  "link": "best case",
+  "psnr": 34.33403135472488,
+  "lpips": 0.05129682982806116
+ },
+ {
+  "picture": "kodim20",
+  "symbols": 76800,
+  "link": "practical",
+  "psnr": 32.56899828899077,
+  "lpips": 0.08592719049192965
+ },
+ {
+  "picture": "kodim21",
+  "symbols": 27648,
+  "link": "best case",
+  "psnr": 25.40713622777725,
+  "lpips": 0.4018001137301326
+ },
+ {
+  "picture": "kodim21",
+  "symbols": 27648,
+  "link": "practical",
+  "psnr": 23.419572084090184,
+  "lpips": 0.45731934532523155
+ },
+ {
+  "picture": "kodim21",
+  "symbols": 52224,
+  "link": "best case",
+  "psnr": 28.58234789024224,
+  "lpips": 0.2647832576185465
+ },
+ {
+  "picture": "kodim21",
+  "symbols": 52224,
+  "link": "practical",
+  "psnr": 26.82602530921438,
+  "lpips": 0.34558741841465235
+ },
+ {
+  "picture": "kodim21",
+  "symbols": 76800,
+  "link": "best case",
+  "psnr": 30.337376815212842,
+  "lpips": 0.19456324051134288
+ },
+ {
+  "picture": "kodim21",
+  "symbols": 76800,
+  "link": "practical",
+  "psnr": 28.58234789024224,
+  "lpips": 0.2647832576185465
+ },
+ {
+  "picture": "kodim22",
+  "symbols": 27648,
+  "link": "best case",
+  "psnr": 26.732464532918947,
+  "lpips": 0.3629528824239969
+ },
+ {
+  "picture": "kodim22",
+  "symbols": 27648,
+  "link": "practical",
+  "psnr": 25.55008801728775,
+  "lpips": 0.432497126981616
+ },
+ {
+  "picture": "kodim22",
+  "symbols": 52224,
+  "link": "best case",
+  "psnr": 29.145353974152542,
+  "lpips": 0.2129857698455453
+ },
+ {
+  "picture": "kodim22",
+  "symbols": 52224,
+  "link": "practical",
+  "psnr": 27.816007404607348,
+  "lpips": 0.28955507185310125
+ },
+ {
+  "picture": "kodim22",
+  "symbols": 76800,
+  "link": "best case",
+  "psnr": 30.671410835681066,
+  "lpips": 0.13954801531508565
+ },
+ {
+  "picture": "kodim22",
+  "symbols": 76800,
+  "link": "practical",
+  "psnr": 29.2636238513241,
+  "lpips": 0.20669733313843608
+ },
+ {
+  "picture": "kodim23",
+  "symbols": 27648,
+  "link": "best case",
+  "psnr": 30.717485619911173,
+  "lpips": 0.25321883289143443
+ },
+ {
+  "picture": "kodim23",
+  "symbols": 27648,
+  "link": "practical",
+  "psnr": 27.81758026261293,
+  "lpips": 0.39268199633806944
+ },
+ {
+  "picture": "kodim23",
+  "symbols": 52224,
+  "link": "best case",
+  "psnr": 34.116271360686795,
+  "lpips": 0.11187643115408719
+ },
+ {
+  "picture": "kodim23",
+  "symbols": 52224,
+  "link": "practical",
+  "psnr": 32.15562454059374,
+  "lpips": 0.17661561677232385
+ },
+ {
+  "picture": "kodim23",
+  "symbols": 76800,
+  "link": "best case",
+  "psnr": 36.06841800184691,
+  "lpips": 0.0740938923554495
+ },
+ {
+  "picture": "kodim23",
+  "symbols": 76800,
+  "link": "practical",
+  "psnr": 34.20271061527563,
+  "lpips": 0.1114323700312525
+ },
+ {
+  "picture": "kodim24",
+  "symbols": 27648,
+  "link": "best case",
+  "psnr": 23.64314526925176,
+  "lpips": 0.3503201697021723
+ },
+ {
+  "picture": "kodim24",
+  "symbols": 27648,
+  "link": "practical",
+  "psnr": 21.84699355339385,
+  "lpips": 0.445862615481019
+ },
+ {
+  "picture": "kodim24",
+  "symbols": 52224,
+  "link": "best case",
+  "psnr": 26.10104139894517,
+  "lpips": 0.21212308388203382
+ },
+ {
+  "picture": "kodim24",
+  "symbols": 52224,
+  "link": "practical",
+  "psnr": 24.45101115772306,
+  "lpips": 0.2959754392504692
+ },
+ {
+  "picture": "kodim24",
+  "symbols": 76800,
+  "link": "best case",
+  "psnr": 27.686802843084468,
+  "lpips": 0.1405571117065847
+ },
+ {
+  "picture": "kodim24",
+  "symbols": 76800,
+  "link": "practical",
+  "psnr": 26.10104139894517,
+  "lpips": 0.21212308388203382
+ }
+]

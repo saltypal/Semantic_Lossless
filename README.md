@@ -2,6 +2,19 @@
 
 Research code for image semantic communication experiments. The project name does not imply that neural models provide lossless reconstruction.
 
+## SALT-JSCC V1
+
+Our own image transmission system: a light Swin encoder, a Swin decoder, a hyperprior that sends a small hint, and a GAN.
+
+| Path | What it is |
+|---|---|
+| `src/algorithms/salt_jscc/` | The model, the radio link, data preparation, training and testing |
+| `Kaggle/salt_jscc_v1/` | Two Kaggle notebooks and [how to run them](Kaggle/salt_jscc_v1/README.md) |
+| `experiments/salt_jscc_v1_prototype/` | Earlier prototype made from ready-made models |
+| `tests/current/test_salt_jscc.py` | Tests, CPU only |
+
+Nothing is trained yet.
+
 ## Three-team experiments
 
 The active workflow uses one shared codebase and three Kaggle notebooks:

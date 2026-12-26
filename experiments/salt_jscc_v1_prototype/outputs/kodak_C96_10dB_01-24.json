@@ -1,0 +1,1082 @@
+[
+ {
+  "picture": 1,
+  "base": 96,
+  "snr": 10,
+  "version": "base only",
+  "symbols": 73728,
+  "psnr": 29.95653089130964,
+  "lpips": 0.06074184156022966
+ },
+ {
+  "picture": 1,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, grain",
+  "symbols": 76800,
+  "psnr": 29.116075102560757,
+  "lpips": 0.04994297702796757
+ },
+ {
+  "picture": 1,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, GAN + grain",
+  "symbols": 76800,
+  "psnr": 28.831478105536288,
+  "lpips": 0.06794038019143045
+ },
+ {
+  "picture": 1,
+  "base": 96,
+  "snr": 10,
+  "version": "check: no hint, receiver guesses",
+  "symbols": 73728,
+  "psnr": 29.26370217566872,
+  "lpips": 0.05179150076583028
+ },
+ {
+  "picture": 1,
+  "base": 96,
+  "snr": 10,
+  "version": "check: perfect hint",
+  "symbols": 76800,
+  "psnr": 28.774098754419022,
+  "lpips": 0.04650794481858611
+ },
+ {
+  "picture": 2,
+  "base": 96,
+  "snr": 10,
+  "version": "base only",
+  "symbols": 73728,
+  "psnr": 35.46019391890383,
+  "lpips": 0.06257823045598343
+ },
+ {
+  "picture": 2,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, grain",
+  "symbols": 76800,
+  "psnr": 34.15373015463691,
+  "lpips": 0.03931875864509493
+ },
+ {
+  "picture": 2,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, GAN + grain",
+  "symbols": 76800,
+  "psnr": 33.7199491720744,
+  "lpips": 0.061832263600081205
+ },
+ {
+  "picture": 2,
+  "base": 96,
+  "snr": 10,
+  "version": "check: no hint, receiver guesses",
+  "symbols": 73728,
+  "psnr": 34.01357218243135,
+  "lpips": 0.039152483514044434
+ },
+ {
+  "picture": 2,
+  "base": 96,
+  "snr": 10,
+  "version": "check: perfect hint",
+  "symbols": 76800,
+  "psnr": 34.10180489567821,
+  "lpips": 0.03911287820665166
+ },
+ {
+  "picture": 3,
+  "base": 96,
+  "snr": 10,
+  "version": "base only",
+  "symbols": 73728,
+  "psnr": 38.24020506403605,
+  "lpips": 0.04546121507883072
+ },
+ {
+  "picture": 3,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, grain",
+  "symbols": 76800,
+  "psnr": 36.59225995827545,
+  "lpips": 0.024218617705628276
+ },
+ {
+  "picture": 3,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, GAN + grain",
+  "symbols": 76800,
+  "psnr": 36.16218674009028,
+  "lpips": 0.04095209646038711
+ },
+ {
+  "picture": 3,
+  "base": 96,
+  "snr": 10,
+  "version": "check: no hint, receiver guesses",
+  "symbols": 73728,
+  "psnr": 36.30860220593238,
+  "lpips": 0.026921454933471978
+ },
+ {
+  "picture": 3,
+  "base": 96,
+  "snr": 10,
+  "version": "check: perfect hint",
+  "symbols": 76800,
+  "psnr": 36.978109548087886,
+  "lpips": 0.022803918342106044
+ },
+ {
+  "picture": 4,
+  "base": 96,
+  "snr": 10,
+  "version": "base only",
+  "symbols": 73728,
+  "psnr": 35.62887421237603,
+  "lpips": 0.06805686326697469
+ },
+ {
+  "picture": 4,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, grain",
+  "symbols": 76800,
+  "psnr": 34.371425998655944,
+  "lpips": 0.040021337335929275
+ },
+ {
+  "picture": 4,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, GAN + grain",
+  "symbols": 76800,
+  "psnr": 33.881793314300296,
+  "lpips": 0.0644829710945487
+ },
+ {
+  "picture": 4,
+  "base": 96,
+  "snr": 10,
+  "version": "check: no hint, receiver guesses",
+  "symbols": 73728,
+  "psnr": 34.39541444703461,
+  "lpips": 0.04342293972149491
+ },
+ {
+  "picture": 4,
+  "base": 96,
+  "snr": 10,
+  "version": "check: perfect hint",
+  "symbols": 76800,
+  "psnr": 34.32146003512241,
+  "lpips": 0.037896514288149774
+ },
+ {
+  "picture": 5,
+  "base": 96,
+  "snr": 10,
+  "version": "base only",
+  "symbols": 73728,
+  "psnr": 30.089998582958223,
+  "lpips": 0.04142076359130442
+ },
+ {
+  "picture": 5,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, grain",
+  "symbols": 76800,
+  "psnr": 29.115375778263267,
+  "lpips": 0.03841610881499946
+ },
+ {
+  "picture": 5,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, GAN + grain",
+  "symbols": 76800,
+  "psnr": 28.776041869725297,
+  "lpips": 0.04620918072760105
+ },
+ {
+  "picture": 5,
+  "base": 96,
+  "snr": 10,
+  "version": "check: no hint, receiver guesses",
+  "symbols": 73728,
+  "psnr": 29.196544059980805,
+  "lpips": 0.039787580724805593
+ },
+ {
+  "picture": 5,
+  "base": 96,
+  "snr": 10,
+  "version": "check: perfect hint",
+  "symbols": 76800,
+  "psnr": 29.175094152395246,
+  "lpips": 0.0364008282776922
+ },
+ {
+  "picture": 6,
+  "base": 96,
+  "snr": 10,
+  "version": "base only",
+  "symbols": 73728,
+  "psnr": 31.90567603440563,
+  "lpips": 0.06179344584234059
+ },
+ {
+  "picture": 6,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, grain",
+  "symbols": 76800,
+  "psnr": 30.843397882232445,
+  "lpips": 0.04402938671410084
+ },
+ {
+  "picture": 6,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, GAN + grain",
+  "symbols": 76800,
+  "psnr": 30.584794995013006,
+  "lpips": 0.05667570070363581
+ },
+ {
+  "picture": 6,
+  "base": 96,
+  "snr": 10,
+  "version": "check: no hint, receiver guesses",
+  "symbols": 73728,
+  "psnr": 30.940204432459602,
+  "lpips": 0.0453210377600044
+ },
+ {
+  "picture": 6,
+  "base": 96,
+  "snr": 10,
+  "version": "check: perfect hint",
+  "symbols": 76800,
+  "psnr": 30.6868825227783,
+  "lpips": 0.04081703256815672
+ },
+ {
+  "picture": 7,
+  "base": 96,
+  "snr": 10,
+  "version": "base only",
+  "symbols": 73728,
+  "psnr": 36.75034001684547,
+  "lpips": 0.03773243783507496
+ },
+ {
+  "picture": 7,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, grain",
+  "symbols": 76800,
+  "psnr": 35.50199714831766,
+  "lpips": 0.021115846349857748
+ },
+ {
+  "picture": 7,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, GAN + grain",
+  "symbols": 76800,
+  "psnr": 34.23312525618713,
+  "lpips": 0.04586195375304669
+ },
+ {
+  "picture": 7,
+  "base": 96,
+  "snr": 10,
+  "version": "check: no hint, receiver guesses",
+  "symbols": 73728,
+  "psnr": 35.288269518464915,
+  "lpips": 0.02366327925119549
+ },
+ {
+  "picture": 7,
+  "base": 96,
+  "snr": 10,
+  "version": "check: perfect hint",
+  "symbols": 76800,
+  "psnr": 35.613761207339024,
+  "lpips": 0.02165410143788904
+ },
+ {
+  "picture": 8,
+  "base": 96,
+  "snr": 10,
+  "version": "base only",
+  "symbols": 73728,
+  "psnr": 28.95455573580048,
+  "lpips": 0.04561803524848074
+ },
+ {
+  "picture": 8,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, grain",
+  "symbols": 76800,
+  "psnr": 28.12580085821345,
+  "lpips": 0.037603868171572685
+ },
+ {
+  "picture": 8,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, GAN + grain",
+  "symbols": 76800,
+  "psnr": 27.720735306340906,
+  "lpips": 0.05412278696894646
+ },
+ {
+  "picture": 8,
+  "base": 96,
+  "snr": 10,
+  "version": "check: no hint, receiver guesses",
+  "symbols": 73728,
+  "psnr": 28.29235786492315,
+  "lpips": 0.038508933736011386
+ },
+ {
+  "picture": 8,
+  "base": 96,
+  "snr": 10,
+  "version": "check: perfect hint",
+  "symbols": 76800,
+  "psnr": 27.955170977157124,
+  "lpips": 0.03622305975295603
+ },
+ {
+  "picture": 9,
+  "base": 96,
+  "snr": 10,
+  "version": "base only",
+  "symbols": 73728,
+  "psnr": 36.9355399698497,
+  "lpips": 0.10901195043697953
+ },
+ {
+  "picture": 9,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, grain",
+  "symbols": 76800,
+  "psnr": 35.66957397291776,
+  "lpips": 0.038014023448340595
+ },
+ {
+  "picture": 9,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, GAN + grain",
+  "symbols": 76800,
+  "psnr": 34.97324569955063,
+  "lpips": 0.0587960893753916
+ },
+ {
+  "picture": 9,
+  "base": 96,
+  "snr": 10,
+  "version": "check: no hint, receiver guesses",
+  "symbols": 73728,
+  "psnr": 35.76571214252637,
+  "lpips": 0.06541169970296323
+ },
+ {
+  "picture": 9,
+  "base": 96,
+  "snr": 10,
+  "version": "check: perfect hint",
+  "symbols": 76800,
+  "psnr": 35.626215053616235,
+  "lpips": 0.038131201290525496
+ },
+ {
+  "picture": 10,
+  "base": 96,
+  "snr": 10,
+  "version": "base only",
+  "symbols": 73728,
+  "psnr": 37.06275995096395,
+  "lpips": 0.07094354671426117
+ },
+ {
+  "picture": 10,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, grain",
+  "symbols": 76800,
+  "psnr": 35.61040897609285,
+  "lpips": 0.03373959055170417
+ },
+ {
+  "picture": 10,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, GAN + grain",
+  "symbols": 76800,
+  "psnr": 35.22259570565344,
+  "lpips": 0.05682502954732627
+ },
+ {
+  "picture": 10,
+  "base": 96,
+  "snr": 10,
+  "version": "check: no hint, receiver guesses",
+  "symbols": 73728,
+  "psnr": 35.59711399492305,
+  "lpips": 0.040071474271826446
+ },
+ {
+  "picture": 10,
+  "base": 96,
+  "snr": 10,
+  "version": "check: perfect hint",
+  "symbols": 76800,
+  "psnr": 35.78276706951992,
+  "lpips": 0.03397474286612123
+ },
+ {
+  "picture": 11,
+  "base": 96,
+  "snr": 10,
+  "version": "base only",
+  "symbols": 73728,
+  "psnr": 32.96548268447979,
+  "lpips": 0.0666100251255557
+ },
+ {
+  "picture": 11,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, grain",
+  "symbols": 76800,
+  "psnr": 31.87219447454852,
+  "lpips": 0.04484935291111469
+ },
+ {
+  "picture": 11,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, GAN + grain",
+  "symbols": 76800,
+  "psnr": 31.75857797964803,
+  "lpips": 0.06047145999036729
+ },
+ {
+  "picture": 11,
+  "base": 96,
+  "snr": 10,
+  "version": "check: no hint, receiver guesses",
+  "symbols": 73728,
+  "psnr": 31.98439576837667,
+  "lpips": 0.04513903544284403
+ },
+ {
+  "picture": 11,
+  "base": 96,
+  "snr": 10,
+  "version": "check: perfect hint",
+  "symbols": 76800,
+  "psnr": 31.6920796351826,
+  "lpips": 0.04293958656489849
+ },
+ {
+  "picture": 12,
+  "base": 96,
+  "snr": 10,
+  "version": "base only",
+  "symbols": 73728,
+  "psnr": 37.34984013218587,
+  "lpips": 0.06073592964094132
+ },
+ {
+  "picture": 12,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, grain",
+  "symbols": 76800,
+  "psnr": 35.89495328691983,
+  "lpips": 0.036517447559162974
+ },
+ {
+  "picture": 12,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, GAN + grain",
+  "symbols": 76800,
+  "psnr": 35.49756982300253,
+  "lpips": 0.06261254521086812
+ },
+ {
+  "picture": 12,
+  "base": 96,
+  "snr": 10,
+  "version": "check: no hint, receiver guesses",
+  "symbols": 73728,
+  "psnr": 35.70379295101382,
+  "lpips": 0.037781190243549645
+ },
+ {
+  "picture": 12,
+  "base": 96,
+  "snr": 10,
+  "version": "check: perfect hint",
+  "symbols": 76800,
+  "psnr": 36.06794358582783,
+  "lpips": 0.03434667247347534
+ },
+ {
+  "picture": 13,
+  "base": 96,
+  "snr": 10,
+  "version": "base only",
+  "symbols": 73728,
+  "psnr": 26.34077706807098,
+  "lpips": 0.1337904599495232
+ },
+ {
+  "picture": 13,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, grain",
+  "symbols": 76800,
+  "psnr": 25.64653962475002,
+  "lpips": 0.11286382284015417
+ },
+ {
+  "picture": 13,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, GAN + grain",
+  "symbols": 76800,
+  "psnr": 25.47719701100245,
+  "lpips": 0.11423153895884752
+ },
+ {
+  "picture": 13,
+  "base": 96,
+  "snr": 10,
+  "version": "check: no hint, receiver guesses",
+  "symbols": 73728,
+  "psnr": 25.906933974653377,
+  "lpips": 0.11844910541549325
+ },
+ {
+  "picture": 13,
+  "base": 96,
+  "snr": 10,
+  "version": "check: perfect hint",
+  "symbols": 76800,
+  "psnr": 25.16132981485201,
+  "lpips": 0.10507974866777658
+ },
+ {
+  "picture": 14,
+  "base": 96,
+  "snr": 10,
+  "version": "base only",
+  "symbols": 73728,
+  "psnr": 31.56796002847937,
+  "lpips": 0.06482988176867366
+ },
+ {
+  "picture": 14,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, grain",
+  "symbols": 76800,
+  "psnr": 30.661083643998364,
+  "lpips": 0.04981373716145754
+ },
+ {
+  "picture": 14,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, GAN + grain",
+  "symbols": 76800,
+  "psnr": 30.375234651159385,
+  "lpips": 0.06212217407301068
+ },
+ {
+  "picture": 14,
+  "base": 96,
+  "snr": 10,
+  "version": "check: no hint, receiver guesses",
+  "symbols": 73728,
+  "psnr": 30.71354009342613,
+  "lpips": 0.050291892839595675
+ },
+ {
+  "picture": 14,
+  "base": 96,
+  "snr": 10,
+  "version": "check: perfect hint",
+  "symbols": 76800,
+  "psnr": 30.47229827412132,
+  "lpips": 0.04831176809966564
+ },
+ {
+  "picture": 15,
+  "base": 96,
+  "snr": 10,
+  "version": "base only",
+  "symbols": 73728,
+  "psnr": 35.226643375110015,
+  "lpips": 0.05676793493330479
+ },
+ {
+  "picture": 15,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, grain",
+  "symbols": 76800,
+  "psnr": 33.997038195949415,
+  "lpips": 0.03285873692948371
+ },
+ {
+  "picture": 15,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, GAN + grain",
+  "symbols": 76800,
+  "psnr": 33.26885724428089,
+  "lpips": 0.05552468518726528
+ },
+ {
+  "picture": 15,
+  "base": 96,
+  "snr": 10,
+  "version": "check: no hint, receiver guesses",
+  "symbols": 73728,
+  "psnr": 34.164883319449174,
+  "lpips": 0.03646297438535839
+ },
+ {
+  "picture": 15,
+  "base": 96,
+  "snr": 10,
+  "version": "check: perfect hint",
+  "symbols": 76800,
+  "psnr": 33.832966067214606,
+  "lpips": 0.030628417036496103
+ },
+ {
+  "picture": 16,
+  "base": 96,
+  "snr": 10,
+  "version": "base only",
+  "symbols": 73728,
+  "psnr": 35.54008889856066,
+  "lpips": 0.07150405063293874
+ },
+ {
+  "picture": 16,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, grain",
+  "symbols": 76800,
+  "psnr": 34.24799172535743,
+  "lpips": 0.04055854398757219
+ },
+ {
+  "picture": 16,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, GAN + grain",
+  "symbols": 76800,
+  "psnr": 34.02590727508363,
+  "lpips": 0.05896083917468786
+ },
+ {
+  "picture": 16,
+  "base": 96,
+  "snr": 10,
+  "version": "check: no hint, receiver guesses",
+  "symbols": 73728,
+  "psnr": 34.33747445182248,
+  "lpips": 0.04176311660557985
+ },
+ {
+  "picture": 16,
+  "base": 96,
+  "snr": 10,
+  "version": "check: perfect hint",
+  "symbols": 76800,
+  "psnr": 34.25424565946054,
+  "lpips": 0.03939481056295335
+ },
+ {
+  "picture": 17,
+  "base": 96,
+  "snr": 10,
+  "version": "base only",
+  "symbols": 73728,
+  "psnr": 35.47317889272996,
+  "lpips": 0.06585940287914127
+ },
+ {
+  "picture": 17,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, grain",
+  "symbols": 76800,
+  "psnr": 34.27153552320178,
+  "lpips": 0.03341629053466022
+ },
+ {
+  "picture": 17,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, GAN + grain",
+  "symbols": 76800,
+  "psnr": 34.15260093030655,
+  "lpips": 0.05344112077727914
+ },
+ {
+  "picture": 17,
+  "base": 96,
+  "snr": 10,
+  "version": "check: no hint, receiver guesses",
+  "symbols": 73728,
+  "psnr": 34.38162752011752,
+  "lpips": 0.03872829210013151
+ },
+ {
+  "picture": 17,
+  "base": 96,
+  "snr": 10,
+  "version": "check: perfect hint",
+  "symbols": 76800,
+  "psnr": 34.21435574210057,
+  "lpips": 0.03340714774094522
+ },
+ {
+  "picture": 18,
+  "base": 96,
+  "snr": 10,
+  "version": "base only",
+  "symbols": 73728,
+  "psnr": 30.34398872430006,
+  "lpips": 0.09356625517830253
+ },
+ {
+  "picture": 18,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, grain",
+  "symbols": 76800,
+  "psnr": 29.51260019863679,
+  "lpips": 0.06826498382724822
+ },
+ {
+  "picture": 18,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, GAN + grain",
+  "symbols": 76800,
+  "psnr": 29.28901568162906,
+  "lpips": 0.084099535131827
+ },
+ {
+  "picture": 18,
+  "base": 96,
+  "snr": 10,
+  "version": "check: no hint, receiver guesses",
+  "symbols": 73728,
+  "psnr": 29.72535422814014,
+  "lpips": 0.07393868849612772
+ },
+ {
+  "picture": 18,
+  "base": 96,
+  "snr": 10,
+  "version": "check: perfect hint",
+  "symbols": 76800,
+  "psnr": 29.10401762089108,
+  "lpips": 0.06343457009643316
+ },
+ {
+  "picture": 19,
+  "base": 96,
+  "snr": 10,
+  "version": "base only",
+  "symbols": 73728,
+  "psnr": 33.9265580117262,
+  "lpips": 0.10355953732505441
+ },
+ {
+  "picture": 19,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, grain",
+  "symbols": 76800,
+  "psnr": 32.67003545247288,
+  "lpips": 0.06051442679017782
+ },
+ {
+  "picture": 19,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, GAN + grain",
+  "symbols": 76800,
+  "psnr": 31.56218962229767,
+  "lpips": 0.07948077796027064
+ },
+ {
+  "picture": 19,
+  "base": 96,
+  "snr": 10,
+  "version": "check: no hint, receiver guesses",
+  "symbols": 73728,
+  "psnr": 32.79417466591064,
+  "lpips": 0.07280184421688318
+ },
+ {
+  "picture": 19,
+  "base": 96,
+  "snr": 10,
+  "version": "check: perfect hint",
+  "symbols": 76800,
+  "psnr": 32.648648888329234,
+  "lpips": 0.05869732494466007
+ },
+ {
+  "picture": 20,
+  "base": 96,
+  "snr": 10,
+  "version": "base only",
+  "symbols": 73728,
+  "psnr": 35.62543896237999,
+  "lpips": 0.052414585603401065
+ },
+ {
+  "picture": 20,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, grain",
+  "symbols": 76800,
+  "psnr": 34.3861555022642,
+  "lpips": 0.030943780904635787
+ },
+ {
+  "picture": 20,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, GAN + grain",
+  "symbols": 76800,
+  "psnr": 33.880376761653615,
+  "lpips": 0.0470253435196355
+ },
+ {
+  "picture": 20,
+  "base": 96,
+  "snr": 10,
+  "version": "check: no hint, receiver guesses",
+  "symbols": 73728,
+  "psnr": 34.55033392547289,
+  "lpips": 0.03602271596901119
+ },
+ {
+  "picture": 20,
+  "base": 96,
+  "snr": 10,
+  "version": "check: perfect hint",
+  "symbols": 76800,
+  "psnr": 34.271047460413385,
+  "lpips": 0.027902328758500516
+ },
+ {
+  "picture": 21,
+  "base": 96,
+  "snr": 10,
+  "version": "base only",
+  "symbols": 73728,
+  "psnr": 32.08582192063072,
+  "lpips": 0.11437195993494242
+ },
+ {
+  "picture": 21,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, grain",
+  "symbols": 76800,
+  "psnr": 31.1138424568845,
+  "lpips": 0.05833740532398224
+ },
+ {
+  "picture": 21,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, GAN + grain",
+  "symbols": 76800,
+  "psnr": 30.91898095280311,
+  "lpips": 0.07084964634850621
+ },
+ {
+  "picture": 21,
+  "base": 96,
+  "snr": 10,
+  "version": "check: no hint, receiver guesses",
+  "symbols": 73728,
+  "psnr": 31.323163777376635,
+  "lpips": 0.07545259909238666
+ },
+ {
+  "picture": 21,
+  "base": 96,
+  "snr": 10,
+  "version": "check: perfect hint",
+  "symbols": 76800,
+  "psnr": 30.81020251236502,
+  "lpips": 0.057513093343004584
+ },
+ {
+  "picture": 22,
+  "base": 96,
+  "snr": 10,
+  "version": "base only",
+  "symbols": 73728,
+  "psnr": 33.049211134248985,
+  "lpips": 0.09649115731008351
+ },
+ {
+  "picture": 22,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, grain",
+  "symbols": 76800,
+  "psnr": 32.131814195257896,
+  "lpips": 0.06571439909748733
+ },
+ {
+  "picture": 22,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, GAN + grain",
+  "symbols": 76800,
+  "psnr": 31.83308165444265,
+  "lpips": 0.08457854692824185
+ },
+ {
+  "picture": 22,
+  "base": 96,
+  "snr": 10,
+  "version": "check: no hint, receiver guesses",
+  "symbols": 73728,
+  "psnr": 32.24946580034692,
+  "lpips": 0.07232980779372156
+ },
+ {
+  "picture": 22,
+  "base": 96,
+  "snr": 10,
+  "version": "check: perfect hint",
+  "symbols": 76800,
+  "psnr": 31.775495966009437,
+  "lpips": 0.059649739414453506
+ },
+ {
+  "picture": 23,
+  "base": 96,
+  "snr": 10,
+  "version": "base only",
+  "symbols": 73728,
+  "psnr": 38.00264060794854,
+  "lpips": 0.07220866164425388
+ },
+ {
+  "picture": 23,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, grain",
+  "symbols": 76800,
+  "psnr": 36.78251192224184,
+  "lpips": 0.025904544338118285
+ },
+ {
+  "picture": 23,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, GAN + grain",
+  "symbols": 76800,
+  "psnr": 35.65705616714558,
+  "lpips": 0.044673651398625225
+ },
+ {
+  "picture": 23,
+  "base": 96,
+  "snr": 10,
+  "version": "check: no hint, receiver guesses",
+  "symbols": 73728,
+  "psnr": 36.81371459276979,
+  "lpips": 0.03411070670699701
+ },
+ {
+  "picture": 23,
+  "base": 96,
+  "snr": 10,
+  "version": "check: perfect hint",
+  "symbols": 76800,
+  "psnr": 36.74293733656728,
+  "lpips": 0.02685624547302723
+ },
+ {
+  "picture": 24,
+  "base": 96,
+  "snr": 10,
+  "version": "base only",
+  "symbols": 73728,
+  "psnr": 30.11614489862437,
+  "lpips": 0.05480246292427182
+ },
+ {
+  "picture": 24,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, grain",
+  "symbols": 76800,
+  "psnr": 29.28859684013874,
+  "lpips": 0.04844416491687298
+ },
+ {
+  "picture": 24,
+  "base": 96,
+  "snr": 10,
+  "version": "base + hint, GAN + grain",
+  "symbols": 76800,
+  "psnr": 29.008385027710183,
+  "lpips": 0.05735157011076808
+ },
+ {
+  "picture": 24,
+  "base": 96,
+  "snr": 10,
+  "version": "check: no hint, receiver guesses",
+  "symbols": 73728,
+  "psnr": 29.45054402411081,
+  "lpips": 0.049379867035895586
+ },
+ {
+  "picture": 24,
+  "base": 96,
+  "snr": 10,
+  "version": "check: perfect hint",
+  "symbols": 76800,
+  "psnr": 28.899164934149873,
+  "lpips": 0.0462599485181272
+ }
+]

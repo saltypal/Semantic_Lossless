@@ -1,0 +1,143 @@
+"""Writes the two Kaggle notebooks, pinned to one GitHub commit.
+
+    python Kaggle/salt_jscc_v1/build.py                 # pins the current commit; it must already be on GitHub to run
+"""
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+HERE = Path(__file__).resolve().parent
+REPO = 'https://github.com/saltypal/Semantic_Lossless.git'
+
+GET_CODE = '''# Fetches only the SALT-JSCC code, at one fixed commit. Do not edit.
+import os, subprocess, sys
+COMMIT, REPO = '{commit}', '{repo}'
+env = dict(os.environ, GIT_LFS_SKIP_SMUDGE='1', GIT_TERMINAL_PROMPT='0')
+try:                                                # only needed if the repository is private
+    import base64
+    from kaggle_secrets import UserSecretsClient
+    key = base64.b64encode(('x-access-token:' + UserSecretsClient().get_secret('GITHUB_TOKEN')).encode()).decode()
+    env.update(GIT_CONFIG_COUNT='1', GIT_CONFIG_KEY_0='http.https://github.com/.extraheader', GIT_CONFIG_VALUE_0='Authorization: Basic ' + key)
+except Exception:
+    pass
+def git(*a): subprocess.run(['git', *a], check=True, env=env)
+if not os.path.exists('/tmp/code'):
+    git('clone', '-q', '--filter=blob:none', '--no-checkout', REPO, '/tmp/code')
+    git('-C', '/tmp/code', 'sparse-checkout', 'set', 'src/algorithms/salt_jscc')
+git('-C', '/tmp/code', 'checkout', '-q', COMMIT)
+os.environ['PYTHONPATH'] = '/tmp/code/src/algorithms'
+def run(*a):
+    print('>', *a, flush=True)
+    subprocess.run([str(x) for x in a], check=True)
+print('Code ready at', COMMIT[:8])'''
+
+PREPARE = [('markdown', '''# SALT-JSCC, step 1: prepare the pictures
+Needs **no GPU**. Turn **Internet on** and add the dataset `daehoyang/flickr2k`.
+
+1. Run once with `SET = 'main'`. This is all the base needs.
+2. Later, for the GAN, run a second copy with `SET = 'flickr'`.
+
+Choose **Save Version, Save & Run All**. Then attach this notebook's output to the training notebook.'''),
+           ('code', "SET = 'main'            # 'main' or 'flickr'"), ('code', GET_CODE), ('code', '''from pathlib import Path
+import shutil
+print('free space, GB:', {p: shutil.disk_usage(p).free // 2 ** 30 for p in ('/kaggle/working', '/tmp')})
+folders = [p for p in Path('/kaggle/input').rglob('*') if p.is_dir() and 'flickr2k' in str(p).lower() and next(p.glob('*.png'), None) and 'LR' not in p.name]
+assert folders, 'Add the dataset daehoyang/flickr2k'
+flickr = max(folders, key=lambda p: sum(1 for _ in p.glob('*.png')))
+print('Flickr2K pictures:', flickr)
+run(sys.executable, '-m', 'salt_jscc.prepare_data', SET, '--out', '/kaggle/working/salt_data', '--flickr', flickr, '--workers', os.cpu_count())''')]
+
+TRAIN = [('markdown', '''# SALT-JSCC, step 2: training
+Turn on **GPU T4 x2** and **Internet**. Attach the output of step 1. Set `RUN` below, then **Save Version, Save & Run All**.
+
+| RUN | What it does | Also attach |
+|---|---|---|
+| `compare_plain`, `compare_wavelet`, `compare_wide`, `compare_both` | Short runs that choose the encoder. One per account | - |
+| `base` | Our Swin encoder and decoder. Set `ENCODER` to the winner first | - |
+| `hyper` | The hyperprior | output of `base` |
+| `gan` | The GAN with the hint | output of `hyper`, and the `flickr` pictures |
+| `gan_no_hint` | The same GAN without the hint | output of `base`, and the `flickr` pictures |
+
+**If a run stops at the time limit,** attach its output to the same notebook and run it again. It continues by itself.'''),
+         ('code', '''RUN = 'compare_plain'
+ENCODER = {}            # for 'base' only: {}, {'wavelet': True}, {'wide': True} or {'wavelet': True, 'wide': True}
+CHANGES = []            # normally empty. Example: ['batch=8']'''), ('code', GET_CODE), ('code', '''import json, torch
+from pathlib import Path
+OPTIONS = {'plain': {}, 'wavelet': {'wavelet': True}, 'wide': {'wide': True}, 'both': {'wavelet': True, 'wide': True}}
+STAGE = {'hyper': 'hyper', 'gan': 'gan', 'gan_no_hint': 'gan'}.get(RUN, 'base')
+BEFORE = {'hyper': 'base', 'gan': 'hyper', 'gan_no_hint': 'base'}.get(RUN)
+assert RUN in ('base', 'hyper', 'gan', 'gan_no_hint') or RUN.removeprefix('compare_') in OPTIONS, RUN
+gpus = torch.cuda.device_count()
+assert gpus, 'Turn on GPU T4 x2'
+found = list(Path('/kaggle/input').rglob('index.json'))
+data = Path('/tmp/data'); data.mkdir(exist_ok=True)
+for f in found:                                     # the picture sets may sit in different inputs
+    if f.parent.name in ('main', 'flickr', 'validation', 'kodak', 'clic2021') and not (data / f.parent.name).exists():
+        (data / f.parent.name).symlink_to(f.parent)
+print('Picture sets:', sorted(p.name for p in data.iterdir()), '| GPUs:', gpus)
+assert (data / 'main').exists() and (data / 'validation').exists(), 'Attach the output of step 1'
+def newest(run, name):
+    files = [p for p in Path('/kaggle/input').rglob(name) if p.parent.name == run]
+    return max(files, key=lambda p: torch.load(p, map_location='cpu', weights_only=True)['step'], default=None)
+out, resume = Path('/kaggle/working') / RUN, newest(RUN, 'last.pt')
+start = newest(BEFORE, 'model.pt') if BEFORE else None
+if BEFORE:
+    assert start, f'Attach the output of the finished run "{BEFORE}"'
+    assert torch.load(start, map_location='cpu', weights_only=True)['finished'], f'"{BEFORE}" is not finished yet'
+settings = list(CHANGES)
+if RUN.startswith('compare_'):
+    settings += ['steps=20000', 'encoder=' + json.dumps(OPTIONS[RUN.removeprefix('compare_')])]
+if RUN == 'base':
+    settings += ['encoder=' + json.dumps(ENCODER)]
+if RUN == 'gan_no_hint':
+    settings += ['use_hint=false']
+print('Continue from:', resume, '| Start from:', start, '| Settings:', settings)
+if STAGE == 'gan' or RUN == 'base':
+    run(sys.executable, '-m', 'pip', 'install', '-q', '--no-deps', 'lpips==0.1.4')'''),
+         ('code', '''# Gate 0: learn 10 pictures by heart first. If this fails, stop: a long run would be wasted.
+if RUN == 'base' and resume is None:
+    run(sys.executable, '-m', 'salt_jscc.learn_by_heart', '--data', data)'''),
+         ('code', '''command = [sys.executable, '-m', 'torch.distributed.run', '--standalone', f'--nproc_per_node={gpus}', '-m', 'salt_jscc.train', STAGE,
+           '--data', data, '--out', out]
+if resume: command += ['--resume', resume]
+elif start: command += ['--start', start]
+if start and resume: command += ['--start', start]
+run(*command, *(['--set', *settings] if settings else []))'''),
+         ('code', '''# Results. Kodak is used only for finished runs, never to choose between them.
+rows = [json.loads(line) for line in (out / 'log.jsonl').read_text().splitlines()]
+checks = [r for r in rows if 'validation' in r]
+if checks:
+    v = checks[-1]['validation']
+    print('step', checks[-1]['step'], json.dumps(v, indent=1))
+    print('SCORE for comparing encoders (mean PSNR over the four ratios, 10 dB): %.3f dB' % (sum(v[f'faithful_1/{r}_10dB'] for r in (48, 24, 16, 12)) / 4))
+finished = torch.load(out / 'model.pt', map_location='cpu', weights_only=True)['finished']
+print('FINISHED' if finished else 'NOT FINISHED: attach this output to the same notebook and run it again')
+if finished and RUN in ('base', 'gan', 'gan_no_hint') and (data / 'kodak').exists():
+    run(sys.executable, '-m', 'salt_jscc.evaluate', '--model', out / 'model.pt', '--data', data, '--set', 'kodak', '--out', out / 'test_kodak')''')]
+
+
+def notebook(cells, commit, gpu):
+    made = []
+    for i, (kind, text) in enumerate(cells):
+        if text is GET_CODE:
+            text = text.replace('{commit}', commit).replace('{repo}', REPO)
+        made.append({'cell_type': kind, 'id': f'cell{i}', 'metadata': {}, 'source': text.splitlines(keepends=True),
+                     **({'execution_count': None, 'outputs': []} if kind == 'code' else {})})
+    kaggle = {'accelerator': 'nvidiaTeslaT4' if gpu else 'none', 'isInternetEnabled': True, 'isGpuEnabled': gpu, 'language': 'python', 'sourceType': 'notebook'}
+    return {'cells': made, 'metadata': {'kernelspec': {'display_name': 'Python 3', 'language': 'python', 'name': 'python3'}, 'kaggle': kaggle},
+            'nbformat': 4, 'nbformat_minor': 5}
+
+
+def main():
+    commit = sys.argv[1] if len(sys.argv) > 1 else subprocess.run(
+        ['git', 'log', '-1', '--format=%H', '--', ':/src/algorithms/salt_jscc'], cwd=HERE, check=True, capture_output=True, text=True).stdout.strip()
+    if len(commit) != 40:
+        raise SystemExit('Commit src/algorithms/salt_jscc first')
+    for name, cells, gpu in (('1_prepare_data', PREPARE, False), ('2_train', TRAIN, True)):
+        (HERE / f'{name}.ipynb').write_text(json.dumps(notebook(cells, commit, gpu), indent=1) + '\n')
+    print('Pinned to', commit)
+
+
+if __name__ == '__main__':
+    main()
