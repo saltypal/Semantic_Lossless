@@ -15,6 +15,10 @@ from PIL import Image
 import torch
 
 
+def file_is_plain(name):
+    return name.endswith('.plain')
+
+
 class Pictures:
     """Reads one or more prepared sets, for example main and flickr."""
 
@@ -33,7 +37,11 @@ class Pictures:
         key = os.getpid(), file                     # every loader process opens its own files
         if key not in self._open:
             self._open[key] = os.open(self.files[file], os.O_RDONLY)
-        return np.asarray(Image.open(io.BytesIO(os.pread(self._open[key], size, start))).convert('RGB'))
+        block = os.pread(self._open[key], size, start)
+        if file_is_plain(self.files[file]):         # made by unpack.py: height, width, pixels
+            h, w = np.frombuffer(block, '<u4', 2)
+            return np.frombuffer(block, np.uint8, offset=8).reshape(h, w, 3)
+        return np.asarray(Image.open(io.BytesIO(block)).convert('RGB'))
 
 
 class Crops(torch.utils.data.Dataset):

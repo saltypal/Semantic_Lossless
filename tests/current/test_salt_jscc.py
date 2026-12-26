@@ -16,6 +16,7 @@ from src.algorithms.salt_jscc.data import Crops, Pictures, whole
 from src.algorithms.salt_jscc.link import channel, keep, pack, scale, symbols, unpack
 from src.algorithms.salt_jscc.model import HINT, LENGTHS, MOST, NO_HINT, Bands, Encoder, Generator, Hyperprior, SwinBlock, WideBlock, Wavelet, cost
 from src.algorithms.salt_jscc.system import Base, Salt, load
+from src.algorithms.salt_jscc.unpack import unpack as unpack_tiles
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -152,6 +153,14 @@ def test_prepared_pictures(data):
     assert len(Pictures(data / 'validation')) == 2 and len(Pictures([data / 'main', data / 'flickr'])) == 7 + 4
     assert torch.equal(Crops(main, 128)[5], Crops(main, 128)[5]) and Crops(main, 128)[5].shape == (3, 128, 128)
     assert next(whole(Pictures(data / 'kodak')))[1].shape == (1, 3, 256, 384)
+
+
+def test_unpacked_tiles_give_the_same_crops(data, tmp_path):
+    for name in ('main', 'flickr'):
+        unpack_tiles(data / name, tmp_path / name, 2)
+    png, plain = (Crops(Pictures([d / 'main', d / 'flickr']), 128) for d in (data, tmp_path))
+    assert all(f.endswith('.plain') for f in plain.pictures.files)
+    assert all(torch.equal(png[i], plain[i]) for i in range(40))
 
 
 def small(stage, *more):
