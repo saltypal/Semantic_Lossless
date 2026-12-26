@@ -1,4 +1,12 @@
-# Kaggle accounts
+# Kaggle
+
+| Folder | What it is |
+|---|---|
+| `old_jobs/` | Earlier benchmark jobs, built by `scripts/old/`. Older documents that say `Kaggle/NAME` mean `Kaggle/old_jobs/NAME` |
+| `account_a/`, `account_b/` | Settings for the two accounts used by `scripts/kaggle_account.py` |
+| `assets/` | Local upload material, not in Git |
+
+## Accounts of the earlier benchmark
 
 Account A is `satyapaladugu` using the existing Windows Kaggle CLI authentication.
 Account B is `satyapaladuguplus` using the WSL CLI installed at
@@ -40,7 +48,7 @@ GPU metadata but launched SQ-GAN versions 1-3 on CPU; version 4 explicitly reque
 the accelerator. Every executable evaluation now checks CUDA before model load.
 
 ```text
-python scripts/kaggle_account.py B kernels push -p /mnt/d/Bunker/BaseCamp/WirelessCommunication/SemanticCommunication/SemanticLossless/Semantic_Lossless/Kaggle/sqgan_evaluation --accelerator NvidiaTeslaT4 --timeout 3600
+python scripts/kaggle_account.py B kernels push -p /mnt/d/Bunker/BaseCamp/WirelessCommunication/SemanticCommunication/SemanticLossless/Semantic_Lossless/Kaggle/old_jobs/sqgan_evaluation --accelerator NvidiaTeslaT4 --timeout 3600
 ```
 
 WSL Firefox login: use `BROWSER='/home/Satya/.local/opt/firefox/firefox %s &'`

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from scripts.prepare_custom_dataset_spec import resolve_frozen_sources
+from scripts.old.prepare_custom_dataset_spec import resolve_frozen_sources
 
 
 class FrozenSourceResolutionTests(unittest.TestCase):

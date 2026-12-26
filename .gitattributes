@@ -1,3 +1,6 @@
+# Store text with LF everywhere, so Windows and Linux do not show every file as changed.
+* text=auto
+
 # Keep model checkpoints and binary training artifacts in Git LFS.
 *.pt filter=lfs diff=lfs merge=lfs -text
 *.pth filter=lfs diff=lfs merge=lfs -text

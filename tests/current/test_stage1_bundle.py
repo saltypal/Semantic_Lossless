@@ -14,7 +14,7 @@ import zipfile
 class Stage1Bundle(unittest.TestCase):
     def test_sqgan_actual_bootstrap_writes_provenance(self):
         root = Path(__file__).resolve().parents[2]
-        path = root/'Kaggle/sqgan_evaluation/kernel.py'
+        path = root/'Kaggle/old_jobs/sqgan_evaluation/kernel.py'
         if not path.is_file():
             self.skipTest('Build SQGAN job before testing the actual bootstrap')
         tree = ast.parse(path.read_text())
@@ -42,7 +42,7 @@ class Stage1Bundle(unittest.TestCase):
 
     def test_payload_resolves_project_root_in_fresh_process(self):
         root = Path(__file__).resolve().parents[2]
-        path = root/'Kaggle/stage1_shared_training/kernel.py'
+        path = root/'Kaggle/old_jobs/stage1_shared_training/kernel.py'
         if not path.is_file():
             self.skipTest('Build Stage1 jobs before testing their actual transport payload')
         tree = ast.parse(path.read_text())

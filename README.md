@@ -22,9 +22,11 @@ These twelve slots contain twelve distinct models; SwinJSCC is retained for eval
 | `configs/` | Model lists and operating guide. |
 | `Notebooks/` | Three numbered notebook launchers. |
 | `scripts/1.py`, `2.py`, `3.py` | Three local Kaggle launch and collection entry points. |
+| `scripts/old/`, `Kaggle/old_jobs/` | Finished one-off scripts and jobs, kept so old results can be traced. |
+| `tests/current/` | Tests. Run `python -m pytest tests/current`. |
 | `Results/` | Experiment outputs, logs, metrics and comparison CSV. |
 | `Models/` | Checkpoints and model assets; existing checkpoints are immutable. |
-| `Docs/` | Research, provenance, validation and previous work. |
+| `Docs/` | Research, provenance, validation and previous work. Start with [Docs/README.md](Docs/README.md). |
 | `Infrastructure/` | Channel models and independent train/test condition definitions. |
 | `Archive/EncDec/`, `SharedCode/` | Older retained codec code and historical research components. |
 

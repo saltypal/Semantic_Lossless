@@ -11,7 +11,7 @@ import unittest
 
 class Stage1Import(unittest.TestCase):
     def test_native_results_import_is_idempotent(self):
-        script = Path(__file__).resolve().parents[2]/'scripts/import_stage1_outputs.py'
+        script = Path(__file__).resolve().parents[2]/'scripts/old/import_stage1_outputs.py'
         spec = importlib.util.spec_from_file_location('stage1_import_test', script)
         module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
         with tempfile.TemporaryDirectory() as temporary:

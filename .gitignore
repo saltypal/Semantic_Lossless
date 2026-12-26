@@ -98,7 +98,8 @@ Kaggle/assets/
 Results/kaggle_pilot/
 Results/author_evaluation_download/
 Kaggle/*/kernel.py
-Kaggle/pilot/notebook.ipynb
+Kaggle/old_jobs/*/kernel.py
+Kaggle/old_jobs/pilot/notebook.ipynb
 Results/prepared_configs/
 Results/mamba_latest_log.txt
 Results/stage1_downloads/
@@ -115,3 +116,7 @@ experiments/roster_validation/runs/
 experiments/roster_validation/tmp/
 
 experiments/native_systems/runs/
+
+# Rendered reports and prototype pictures
+/output/
+experiments/salt_jscc_v1_prototype/outputs/*.png

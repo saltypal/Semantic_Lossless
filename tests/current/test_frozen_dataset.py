@@ -25,7 +25,7 @@ class FrozenDataset(unittest.TestCase):
                 'official_split':'train','counts':{'train':2,'val':1,'test':1},
                 'source_url':'fixture','license_note':'synthetic'}]}
             path=folder/'spec.json';path.write_text(json.dumps(spec));manifest=folder/'manifest.json'
-            command=[sys.executable,str(root/'scripts/freeze_custom_dataset.py'),'--spec',str(path),'--output',str(manifest)]
+            command=[sys.executable,str(root/'scripts/old/freeze_custom_dataset.py'),'--spec',str(path),'--output',str(manifest)]
             result=subprocess.run(command,capture_output=True,text=True,timeout=30)
             self.assertEqual(result.returncode,0,result.stderr)
             from src.config import Config
