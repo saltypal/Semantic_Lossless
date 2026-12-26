@@ -78,6 +78,10 @@ for f in found:                                     # the picture sets may sit i
         (data / f.parent.name).symlink_to(f.parent)
 print('Picture sets:', sorted(p.name for p in data.iterdir()), '| GPUs:', gpus)
 assert (data / 'main').exists() and (data / 'validation').exists(), 'Attach the output of step 1'
+plain = Path('/tmp/plain')                          # unpack the training pictures once: the GPUs then never wait for them
+for name in ('main', *(['flickr'] if STAGE == 'gan' else [])):
+    run(sys.executable, '-m', 'salt_jscc.unpack', data / name, plain / name)
+    (data / name).unlink(), (data / name).symlink_to(plain / name)
 def newest(run, name):
     files = [p for p in Path('/kaggle/input').rglob('*.pt') if (p.parent.name, p.name) == (run, name) or p.name == f'{run}_{name}']
     return max(files, key=lambda p: torch.load(p, map_location='cpu', weights_only=True)['step'], default=None)
