@@ -60,7 +60,7 @@ Turn on **GPU T4 x2** and **Internet**. Attach the output of step 1. Set `RUN` b
 
 **If a run stops at the time limit,** attach its output to the same notebook and run it again. It continues by itself.'''),
          ('code', '''RUN = 'base'
-ENCODER = {'wavelet': True}      # for 'base' only. Also: 'even': True, 'robust': True, 'widths': [160]
+ENCODER = {'wavelet': True, 'even': True, 'robust': True}      # for 'base' only
 CHANGES = []            # normally empty. Example: ['batch=8']
 HOURS = 10.5            # stop and save after this time'''), ('code', GET_CODE), ('code', '''import json, torch
 from pathlib import Path
