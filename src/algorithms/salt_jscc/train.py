@@ -28,7 +28,7 @@ from torch.nn import functional as F
 
 from .data import Crops, Pictures, to_float, whole
 from .model import LENGTHS, Judge
-from .system import Base, Salt, load
+from .system import Base, Salt, grow, load
 
 COMMON = {'seed': 0, 'crop': 256, 'workers': 2, 'snr_low': 0., 'snr_high': 15., 'fading': False, 'average': .999,
           'warm_up': 1000, 'lr_end': 1e-6, 'check_every': 5000, 'check_pictures': 40, 'save_minutes': 20, 'print_every': 100,
@@ -37,7 +37,7 @@ STAGES = {
     'base': {**COMMON, 'steps': 200_000, 'batch': 16, 'lr': 2e-4, 'sets': ['main'],
              'encoder': {'wavelet': True}},          # also: "even": true, "mod": true, "blocks": 6
     'gan': {**COMMON, 'steps': 30_000, 'batch': 8, 'lr': 1e-4, 'sets': ['main', 'flickr'],
-            'looks': 1., 'judge': .05, 'colour': 10.},
+            'looks': 1., 'judge': .05, 'colour': 10., 'meaning': 0.},    # meaning: weight of the DINOv2 loss
 }
 STAGES['joint'] = {**STAGES['gan'], 'lr': 5e-5, 'faithful': .03, 'swin_lr': .2}     # weight of x0's PSNR; the Swin learns more slowly
 FIXED = ('seed', 'crop', 'steps', 'batch', 'lr', 'sets', 'snr_low', 'snr_high', 'fading', 'odds', 'encoder')
@@ -82,12 +82,39 @@ def looks_distance(net, device):
     return lpips.LPIPS(net=net, verbose=False).to(device).eval().requires_grad_(False)
 
 
+class Meaning(nn.Module):
+    """How differently DINOv2 (2304.07193) describes two pictures: 1 - cosine similarity, averaged over the patches.
+
+    DINOv2 is a vision transformer that gives every 14x14 patch a list of numbers. The middle layer keeps more detail,
+    the last one says more about what is there. It is frozen and only used in training.
+    """
+
+    def __init__(self, device, network=None):
+        super().__init__()
+        if network is None:
+            import timm
+            network = timm.create_model('vit_small_patch14_dinov2.lvd142m', pretrained=True, dynamic_img_size=True)
+        self.network = network.to(device).eval().requires_grad_(False)
+        self.register_buffer('mean', torch.tensor([.485, .456, .406], device=device).view(3, 1, 1))
+        self.register_buffer('std', torch.tensor([.229, .224, .225], device=device).view(3, 1, 1))
+
+    def describe(self, x):
+        size = [n // 14 * 14 for n in x.shape[-2:]]
+        x = (F.interpolate(x, size, mode='bilinear', antialias=True) - self.mean) / self.std
+        return self.network.forward_intermediates(x, indices=[5, 11], intermediates_only=True)
+
+    def forward(self, picture, x):
+        with torch.no_grad():
+            real = self.describe(x)
+        return sum((1 - F.cosine_similarity(a.float(), b.float(), dim=1)).mean() for a, b in zip(self.describe(picture), real)) / len(real)
+
+
 # ---------------------------------------------------------------- the stages
 class BaseStage:
     def __init__(self, o, device, start):
         self.o, self.device, self.nets = o, device, {'main': Base(o['encoder'])}
         if start:                                   # for example to continue an AWGN base on a fading channel
-            self.nets['main'].load_state_dict(load(start).base.state_dict())
+            grow(self.nets['main'], load(start).base)       # or to add RobustMod to a trained Swin
 
     def loss(self, x, step, rank, wrapped):
         n, snr = conditions(self.o, step, rank, len(x), self.device)
@@ -115,7 +142,7 @@ class GanStage:
         if before.settings.get('even'):
             salt.base.encoder.even.frozen = True
         self.nets = {'main': salt, 'judge': Judge()}
-        self.looks = looks_distance('vgg', device)
+        self.looks, self.meaning = looks_distance('vgg', device), Meaning(device) if o['meaning'] else None
 
     def groups(self, o):
         salt = self.nets['main']
@@ -130,6 +157,8 @@ class GanStage:
         parts = {'looks': self.looks(final * 2 - 1, x * 2 - 1).mean(),
                  'judge': -self.nets['judge'](final, x0).float().mean(),
                  'colour': F.avg_pool2d(out['texture'], 8).abs().mean()}
+        if self.meaning:
+            parts['meaning'] = self.meaning(final, x)
         if self.joint:
             parts['faithful'] = psnr_loss(x0, x)
         self.nets['judge'].requires_grad_(True)

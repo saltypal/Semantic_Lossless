@@ -150,6 +150,24 @@ class ChannelMod(nn.Module):
         return [lambda x, p=p: x * (1 + p.chunk(2, 1)[0]) + p.chunk(2, 1)[1] for p in parts]
 
 
+class RobustMod(nn.Module):
+    """One module for Channel ModNet and Rate ModNet, at the end of the encoder (their place in SwinJSCC, 2308.09361).
+
+    For every patch it reads the features, the SNR and the size, and gives every feature its own scale. It never averages
+    over the picture, so a big picture can be encoded in strips. Begins as "change nothing".
+    """
+
+    def __init__(self, dim):
+        super().__init__()
+        self.told = nn.Sequential(nn.Linear(2, 32), nn.GELU(), nn.Linear(32, 2 * dim))
+        self.norm, self.read, self.scale = ChannelNorm(dim), nn.Conv2d(dim, dim, 1), nn.Conv2d(dim, dim, 1)
+        nn.init.zeros_(self.scale.weight), nn.init.zeros_(self.scale.bias)
+
+    def forward(self, x, length, snr_db):
+        grow, move = self.told(torch.stack([length.float() / MOST, snr_db.float() / 10], 1))[:, :, None, None].chunk(2, 1)
+        return x * (1 + self.scale(F.gelu(self.read(self.norm(x)) * (1 + grow) + move)))
+
+
 def swins(dim, heads, count, grow):
     return nn.Sequential(*(SwinBlock(dim, heads, 0 if i % 2 == 0 else WINDOW // 2, grow) for i in range(count)))
 
@@ -164,16 +182,17 @@ def flat(value, like):
 
 
 class Encoder(nn.Module):
-    """Options, each kept only if a run shows that it helps: wavelet (kept), even power, mod, and the shape:
+    """Options, each kept only if a run shows that it helps: wavelet (kept), even power, mod, robust, and the shape:
     widths of the three stages (the last one a multiple of 32), and the number of blocks in the last stage, Swin or light conv.
     One width instead of three: all the work happens on 16x16 patches. That is about 4 times faster on a 4K picture."""
 
-    def __init__(self, wavelet=False, even=False, mod=False, widths=(48, 96, 160), blocks=2, swin=True):
+    def __init__(self, wavelet=False, even=False, mod=False, robust=False, widths=(48, 96, 160), blocks=2, swin=True):
         super().__init__()
         *early, c = widths
         last = swins(c, c // 32, blocks, 2) if swin else nn.Sequential(*(LightConv(c, 2) for _ in range(blocks)))
         self.head = nn.Sequential(ChannelNorm(c), nn.Conv2d(c, MOST, 1))
         self.mod = ChannelMod(*widths[-2:]) if mod else None
+        self.robust = RobustMod(c) if robust else None
         self.even = EvenPower(MOST) if even else nn.Identity()
         if not early:
             self.stage1 = nn.Sequential(Wavelet(), nn.PixelUnshuffle(4)) if wavelet else nn.PixelUnshuffle(16)
@@ -188,21 +207,24 @@ class Encoder(nn.Module):
         """x: 0 to 1. length and snr_db: one number per picture. Returns all 128 values of every patch."""
         same = lambda t: t
         middle, late = ([same, same] + (self.mod(length, snr_db) if self.mod else []))[-2:]
-        return self.even(self.head(late(self.stage3(middle(self.stage2(self.stage1(x - .5)))))))
+        x = late(self.stage3(middle(self.stage2(self.stage1(x - .5)))))
+        return self.even(self.head(self.robust(x, length, snr_db) if self.robust else x))
 
 
 class Decoder(nn.Module):
-    def __init__(self):
+    def __init__(self, told_size=False):
         super().__init__()
-        self.start, self.a = nn.Conv2d(MOST + 1, 384, 1), swins(384, 12, 6, 4)
+        self.told_size = told_size
+        self.start, self.a = nn.Conv2d(MOST + 1 + told_size, 384, 1), swins(384, 12, 6, 4)
         self.up1, self.b = enlarge(384, 256), swins(256, 8, 4, 4)
         self.up2, self.c = enlarge(256, 160), swins(160, 5, 2, 4)
         self.up3, self.d = enlarge(160, 64), nn.Sequential(LightConv(64, 2), LightConv(64, 2))
         self.finish = nn.Sequential(nn.Conv2d(64, 12, 3, padding=1), nn.PixelShuffle(2))
 
-    def forward(self, received, snr_db):
+    def forward(self, received, snr_db, length=None):
         """received: B x 128 x h x w, unsent values are 0. Returns x0 and features for the generator."""
-        z = self.a(self.start(torch.cat([received, flat(snr_db / 10, received)], 1)))
+        told = [flat(snr_db / 10, received)] + ([flat(length / MOST, received)] if self.told_size else [])
+        z = self.a(self.start(torch.cat([received, *told], 1)))
         z = self.c(self.up2(self.b(self.up1(z))))
         return self.finish(self.d(self.up3(z))) + .5, z
 

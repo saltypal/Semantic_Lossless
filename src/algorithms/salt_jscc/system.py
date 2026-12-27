@@ -15,15 +15,26 @@ class Base(nn.Module):
         """encoder: options such as {'wavelet': True, 'even': True}."""
         super().__init__()
         self.settings = dict(encoder or {})
-        self.encoder, self.decoder = Encoder(**self.settings), Decoder()
+        self.encoder, self.decoder = Encoder(**self.settings), Decoder(bool(self.settings.get('robust')))
 
     def forward(self, x, length, snr_db, fading=False, generator=None):
         """length and snr_db: one number per picture. Returns x0 and the decoder features."""
         values = self.encoder(x, length, snr_db)
         mask = keep(length, values)
         received = channel(scale(values, mask), snr_db, mask, fading, generator)
-        x0, z = self.decoder(received, snr_db)
+        x0, z = self.decoder(received, snr_db, length)
         return x0.float(), z
+
+
+def grow(new, old):
+    """Puts a trained Swin into one that also has RobustMod and a decoder that is told the size. It starts with the same pictures."""
+    state, first = dict(old.state_dict()), 'decoder.start.weight'
+    if new.decoder.told_size and not old.decoder.told_size:
+        state[first] = torch.cat([state[first], torch.zeros_like(state[first][:, :1])], 1)
+    missing, extra = new.load_state_dict(state, strict=False)
+    if extra or any(not k.startswith('encoder.robust.') for k in missing):
+        raise SystemExit(f'The two Swins differ in more than RobustMod: {missing[:3]} {extra[:3]}')
+    return new
 
 
 class Salt(nn.Module):

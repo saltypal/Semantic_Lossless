@@ -14,7 +14,7 @@ from src.algorithms.salt_jscc import evaluate, prepare_data, search, train as tr
 from src.algorithms.salt_jscc.data import Crops, Pictures, whole
 from src.algorithms.salt_jscc.link import channel, keep, pack, scale, symbols, unpack
 from src.algorithms.salt_jscc.model import LENGTHS, MOST, Encoder, EvenPower, SwinBlock, Wavelet, cost
-from src.algorithms.salt_jscc.system import Salt, load
+from src.algorithms.salt_jscc.system import Base, Salt, grow, load
 from src.algorithms.salt_jscc.unpack import unpack as unpack_tiles
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -71,6 +71,46 @@ def test_one_width_works_on_patches_and_old_weights_still_fit():
         assert Encoder(wavelet, True, True, [160]).eval()(x, *at()).shape == (1, MOST, 16, 24)
     names = {k.split('.')[0] for k in Encoder(True).state_dict()}
     assert names == {'stage1', 'stage2', 'stage3', 'head'}
+
+
+def test_robust_mod_joins_a_trained_swin_without_changing_it():
+    torch.manual_seed(0)
+    x, noise = torch.rand(1, 3, 128, 128), lambda: torch.Generator().manual_seed(0)
+    old = Base({'wavelet': True, 'even': True, 'widths': [64]}).eval()
+    new = grow(Base({**old.settings, 'robust': True}), old).eval()
+    with torch.no_grad():
+        assert torch.allclose(old(x, *at(), generator=noise())[0], new(x, *at(), generator=noise())[0], atol=1e-5)
+        torch.nn.init.normal_(new.encoder.robust.scale.weight, std=.1)
+        a = new.encoder(x, *at(64, 10))
+        assert not torch.allclose(a, new.encoder(x, *at(64, 1))) and not torch.allclose(a, new.encoder(x, *at(128, 10)))
+        torch.nn.init.normal_(new.decoder.start.weight)                 # the decoder is told the size too
+        v = torch.randn(1, MOST, 8, 8)
+        assert not torch.allclose(new.decoder(v, at()[1], at(32)[0])[0], new.decoder(v, at()[1], at(128)[0])[0])
+    with pytest.raises(SystemExit):
+        grow(Base({'wavelet': True, 'even': True, 'robust': True, 'widths': [96]}), Base({'even': True, 'widths': [96]}))
+
+
+def test_the_first_32_values_are_sent_at_every_size():
+    v = torch.randn(1, MOST, 8, 8)
+    assert all(float(keep(torch.tensor([n]), v)[:, :32].min()) == 1 for n in LENGTHS.values()) and min(LENGTHS.values()) == 32
+
+
+class FakeDino(torch.nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.net = torch.nn.Conv2d(3, 16, 14, 14)
+
+    def forward_intermediates(self, x, indices, intermediates_only):
+        return [self.net(x)] * len(indices)
+
+
+def test_meaning_loss():
+    torch.manual_seed(0)
+    meaning, x = training.Meaning('cpu', FakeDino()), torch.rand(2, 3, 256, 256)
+    guess = torch.rand(2, 3, 256, 256, requires_grad=True)
+    assert float(meaning(x, x)) < 1e-5 < float(meaning(guess, x))
+    meaning(guess, x).backward()
+    assert guess.grad.abs().sum() > 0 and all(p.grad is None for p in meaning.parameters())
 
 
 def test_a_picture_can_be_encoded_in_strips():
@@ -194,9 +234,12 @@ def small(stage, *more):
 
 def test_all_stages_and_the_final_test(data, tmp_path, monkeypatch):
     monkeypatch.setattr(training, 'looks_distance', lambda net, device: lambda a, b: (a - b).square().mean((1, 2, 3), keepdim=True))
-    training.train('base', data, tmp_path / 'base', small('base', f'encoder={json.dumps(NEW)}'))
+    real = training.Meaning
+    monkeypatch.setattr(training, 'Meaning', lambda device: real(device, FakeDino()))
+    training.train('base', data, tmp_path / 'first', small('base', 'encoder={"wavelet": true, "even": true}'))
+    training.train('base', data, tmp_path / 'base', small('base', 'encoder={"wavelet": true, "even": true, "robust": true}'), tmp_path / 'first/model.pt')
     training.train('gan', data, tmp_path / 'gan', small('gan'), tmp_path / 'base/model.pt')
-    training.train('joint', data, tmp_path / 'joint', small('joint'), tmp_path / 'base/model.pt', warm=tmp_path / 'gan/last.pt')
+    training.train('joint', data, tmp_path / 'joint', small('joint', 'meaning=1'), tmp_path / 'base/model.pt', warm=tmp_path / 'gan/last.pt')
     base, gan, joint = (load(tmp_path / k / 'model.pt') for k in ('base', 'gan', 'joint'))
     first, after, together = (m.base.state_dict() for m in (base, gan, joint))
     assert all(torch.equal(v, after[k]) for k, v in first.items())                  # the gan stage leaves the Swin alone
