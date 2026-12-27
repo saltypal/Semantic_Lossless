@@ -30,17 +30,17 @@ from .data import Crops, Pictures, to_float, whole
 from .model import LENGTHS, Judge
 from .system import Base, Salt, grow, load
 
-COMMON = {'seed': 0, 'crop': 256, 'workers': 2, 'snr_low': 0., 'snr_high': 15., 'fading': False, 'average': .999,
+COMMON = {'seed': 0, 'crop': 256, 'workers': 2, 'snr_low': -6., 'snr_high': 20., 'snr_error': 3., 'fading': False, 'average': .999,
           'warm_up': 1000, 'lr_end': 1e-6, 'check_every': 5000, 'check_pictures': 40, 'save_minutes': 20, 'print_every': 100,
           'odds': [.25, .35, .25, .15]}             # how often each ratio 1/48, 1/24, 1/16, 1/12 is trained
 STAGES = {
     'base': {**COMMON, 'steps': 200_000, 'batch': 16, 'lr': 2e-4, 'sets': ['main'],
-             'encoder': {'wavelet': True}},          # also: "even": true, "mod": true, "blocks": 6
+             'encoder': {'wavelet': True, 'even': True, 'robust': True}},
     'gan': {**COMMON, 'steps': 30_000, 'batch': 8, 'lr': 1e-4, 'sets': ['main', 'flickr'],
             'looks': 1., 'judge': .05, 'colour': 10., 'meaning': 0.},    # meaning: weight of the DINOv2 loss
 }
 STAGES['joint'] = {**STAGES['gan'], 'lr': 5e-5, 'faithful': .03, 'swin_lr': .2}     # weight of x0's PSNR; the Swin learns more slowly
-FIXED = ('seed', 'crop', 'steps', 'batch', 'lr', 'sets', 'snr_low', 'snr_high', 'fading', 'odds', 'encoder')
+FIXED = ('seed', 'crop', 'steps', 'batch', 'lr', 'sets', 'snr_low', 'snr_high', 'snr_error', 'fading', 'odds', 'encoder')
 
 
 def options_for(stage, changes=()):
@@ -65,10 +65,12 @@ def psnr(picture, x):
 
 
 def conditions(o, step, rank, count, device):
-    """Random length and SNR for every picture of the batch."""
+    """For every picture of the batch: a random length, a random SNR and the slightly wrong SNR that both sides are told."""
     r = random.Random(f'{o["seed"]}:conditions:{step}:{rank}')
     n = [r.choices(list(LENGTHS.values()), o['odds'])[0] for _ in range(count)]
-    return torch.tensor(n, device=device), torch.tensor([r.uniform(o['snr_low'], o['snr_high']) for _ in range(count)], device=device)
+    snr = [r.uniform(o['snr_low'], o['snr_high']) for _ in range(count)]
+    told = [s + r.uniform(-o['snr_error'], o['snr_error']) for s in snr]
+    return tuple(torch.tensor(v, device=device) for v in (n, snr, told))
 
 
 def rate(o, step):
@@ -117,8 +119,8 @@ class BaseStage:
             grow(self.nets['main'], load(start).base)       # or to add RobustMod to a trained Swin
 
     def loss(self, x, step, rank, wrapped):
-        n, snr = conditions(self.o, step, rank, len(x), self.device)
-        x0, _ = wrapped['main'](x, n, snr, self.o['fading'])
+        n, snr, told = conditions(self.o, step, rank, len(x), self.device)
+        x0, _ = wrapped['main'](x, n, snr, self.o['fading'], told=told)
         value = psnr_loss(x0, x)
         return value, {'psnr': -value.detach()}
 
@@ -150,8 +152,8 @@ class GanStage:
 
     def loss(self, x, step, rank, wrapped):
         o = self.o
-        n, snr = conditions(o, step, rank, len(x), self.device)
-        out = wrapped['main'](x, n, snr, fading=o['fading'])
+        n, snr, told = conditions(o, step, rank, len(x), self.device)
+        out = wrapped['main'](x, n, snr, fading=o['fading'], told=told)
         x0, final = out['faithful'], out['final']
         self.nets['judge'].requires_grad_(False)
         parts = {'looks': self.looks(final * 2 - 1, x * 2 - 1).mean(),

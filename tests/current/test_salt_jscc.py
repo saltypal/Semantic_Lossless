@@ -90,6 +90,16 @@ def test_robust_mod_joins_a_trained_swin_without_changing_it():
         grow(Base({'wavelet': True, 'even': True, 'robust': True, 'widths': [96]}), Base({'even': True, 'widths': [96]}))
 
 
+def test_both_sides_are_told_a_slightly_wrong_snr():
+    o = training.options_for('base')
+    n, snr, told = training.conditions(o, 5, 0, 200, 'cpu')
+    assert set(n.tolist()) == set(LENGTHS.values()) and snr.min() < 0 and snr.max() > 15
+    assert .5 < float((told - snr).abs().max()) <= 3.001
+    base, x = Base({'even': True, 'robust': True, 'widths': [64]}).eval(), torch.rand(1, 3, 128, 128)
+    go = lambda **k: base(x, *at(), generator=torch.Generator().manual_seed(0), **k)[0]
+    assert torch.equal(go(), go(told=at()[1])) and not torch.equal(go(), go(told=at(64, 5)[1]))
+
+
 def test_the_first_32_values_are_sent_at_every_size():
     v = torch.randn(1, MOST, 8, 8)
     assert all(float(keep(torch.tensor([n]), v)[:, :32].min()) == 1 for n in LENGTHS.values()) and min(LENGTHS.values()) == 32
@@ -266,11 +276,11 @@ def test_search_keeps_the_control_and_the_rule(data, tmp_path, monkeypatch):
     assert max(heavy.values()) == heavy['control']                                      # the search only looks for lighter ones
     monkeypatch.setenv('PYTHONPATH', str(ROOT / 'src/algorithms'))
     monkeypatch.setattr(search, 'DESIGNS', {'control': {}, 'other': {'widths': [16, 32, 64]}, 'conv': {'widths': [64], 'swin': False}})
-    timing = search.seconds
-    monkeypatch.setattr(search, 'seconds', lambda designs: timing(designs, 1, (128, 128)))
+    timing = search.milliseconds
+    monkeypatch.setattr(search, 'milliseconds', lambda designs: timing(designs, 1, (128, 128)))
     small_run = ['batch=2', 'crop=128', 'workers=0', 'warm_up=1', 'check_every=1', 'check_pictures=1', 'print_every=1']
     best = search.main(['--data', str(data), '--out', str(tmp_path / 's'), '--rounds', '[[1, 3], [2, 2]]', '--set', *small_run])
     table = json.loads((tmp_path / 's/search.json').read_text())
     assert '2' in table['control'] and sum('2' in v for v in table.values()) == 2 and len(table) == 3
-    value = {k: v['2'] - search.PRICE * v['seconds'] for k, v in table.items() if '2' in v}
+    value = {k: v['2'] - search.PRICE * v['ms'] for k, v in table.items() if '2' in v}
     assert best == max(value, key=value.get)

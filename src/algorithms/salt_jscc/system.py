@@ -17,12 +17,14 @@ class Base(nn.Module):
         self.settings = dict(encoder or {})
         self.encoder, self.decoder = Encoder(**self.settings), Decoder(bool(self.settings.get('robust')))
 
-    def forward(self, x, length, snr_db, fading=False, generator=None):
-        """length and snr_db: one number per picture. Returns x0 and the decoder features."""
-        values = self.encoder(x, length, snr_db)
+    def forward(self, x, length, snr_db, fading=False, generator=None, told=None):
+        """length and snr_db: one number per picture. told: the SNR that both sides believe, if it is not the true one.
+        Returns x0 and the decoder features."""
+        told = snr_db if told is None else told
+        values = self.encoder(x, length, told)
         mask = keep(length, values)
         received = channel(scale(values, mask), snr_db, mask, fading, generator)
-        x0, z = self.decoder(received, snr_db, length)
+        x0, z = self.decoder(received, told, length)
         return x0.float(), z
 
 
@@ -45,12 +47,12 @@ class Salt(nn.Module):
         self.stage, self.base = stage, Base(encoder)
         self.generator = Generator() if stage != 'base' else None
 
-    def forward(self, x, length, snr_db, strength=1., fading=False, generator=None):
-        x0, z = self.base(x, length, snr_db, fading, generator)
+    def forward(self, x, length, snr_db, strength=1., fading=False, generator=None, told=None):
+        x0, z = self.base(x, length, snr_db, fading, generator, told)
         out = {'faithful': x0}
         if self.generator is not None:
             noise = torch.randn(len(x), Generator.NOISE, *z.shape[-2:], device=x.device, generator=generator)
-            out['texture'] = self.generator(x0, z, length, snr_db, noise).float()
+            out['texture'] = self.generator(x0, z, length, snr_db if told is None else told, noise).float()
             out['final'] = x0 + strength * out['texture']
         return out
 
