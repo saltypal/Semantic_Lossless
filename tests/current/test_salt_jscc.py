@@ -203,11 +203,13 @@ def test_a_split_run_equals_one_long_run(data, tmp_path, monkeypatch):
 
 
 def test_search_keeps_the_control_and_the_rule(data, tmp_path, monkeypatch):
-    assert all(search.weight(d) <= search.LIMIT for d in search.DESIGNS.values())
+    heavy = {k: search.weight(d) for k, d in search.DESIGNS.items()}
+    assert max(heavy.values()) == heavy['control']                                      # the search only looks for lighter ones
     monkeypatch.setenv('PYTHONPATH', str(ROOT / 'src/algorithms'))
     monkeypatch.setattr(search, 'DESIGNS', {'control': {}, 'other': {'widths': [16, 32, 64]}, 'conv': {'widths': [16, 32, 64], 'swin': False}})
     small_run = ['batch=2', 'crop=128', 'workers=0', 'warm_up=1', 'check_every=1', 'check_pictures=1', 'print_every=1']
     best = search.main(['--data', str(data), '--out', str(tmp_path / 's'), '--rounds', '[[1, 3], [2, 2]]', '--set', *small_run])
     table = json.loads((tmp_path / 's/search.json').read_text())
     assert '2' in table['control'] and sum('2' in v for v in table.values()) == 2 and len(table) == 3
-    assert best == 'control' or table[best]['2'] >= table['control']['2'] + .1
+    value = {k: v['2'] - search.PRICE * v['ms'] for k, v in table.items() if '2' in v}
+    assert best == max(value, key=value.get)
