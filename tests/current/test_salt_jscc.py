@@ -65,6 +65,22 @@ def test_device_is_as_light_as_designed():
     assert cost(Encoder(**NEW, blocks=6).eval(), x, *at()) < 3.5
 
 
+def test_one_width_works_on_patches_and_old_weights_still_fit():
+    x = torch.rand(1, 3, 256, 384)
+    for wavelet in (False, True):
+        assert Encoder(wavelet, True, True, [160]).eval()(x, *at()).shape == (1, MOST, 16, 24)
+    names = {k.split('.')[0] for k in Encoder(True).state_dict()}
+    assert names == {'stage1', 'stage2', 'stage3', 'head'}
+
+
+def test_a_picture_can_be_encoded_in_strips():
+    torch.manual_seed(0)
+    e, x = Encoder(**NEW).eval(), torch.nn.functional.interpolate(torch.rand(1, 3, 48, 16), scale_factor=16, mode='bilinear')
+    with torch.no_grad():
+        whole_picture, middle = e(x, *at()), e(x[:, :, 128:640], *at())[:, :, 8:24]
+    assert (whole_picture[:, :, 16:32] - middle).abs().max() < .1 * whole_picture.std()
+
+
 def test_wavelet_loses_nothing():
     waves, x = Wavelet(), torch.rand(1, 3, 128, 128)
     torch.nn.init.ones_(waves.scale)
@@ -206,10 +222,12 @@ def test_search_keeps_the_control_and_the_rule(data, tmp_path, monkeypatch):
     heavy = {k: search.weight(d) for k, d in search.DESIGNS.items()}
     assert max(heavy.values()) == heavy['control']                                      # the search only looks for lighter ones
     monkeypatch.setenv('PYTHONPATH', str(ROOT / 'src/algorithms'))
-    monkeypatch.setattr(search, 'DESIGNS', {'control': {}, 'other': {'widths': [16, 32, 64]}, 'conv': {'widths': [16, 32, 64], 'swin': False}})
+    monkeypatch.setattr(search, 'DESIGNS', {'control': {}, 'other': {'widths': [16, 32, 64]}, 'conv': {'widths': [64], 'swin': False}})
+    timing = search.seconds
+    monkeypatch.setattr(search, 'seconds', lambda designs: timing(designs, 1, (128, 128)))
     small_run = ['batch=2', 'crop=128', 'workers=0', 'warm_up=1', 'check_every=1', 'check_pictures=1', 'print_every=1']
     best = search.main(['--data', str(data), '--out', str(tmp_path / 's'), '--rounds', '[[1, 3], [2, 2]]', '--set', *small_run])
     table = json.loads((tmp_path / 's/search.json').read_text())
     assert '2' in table['control'] and sum('2' in v for v in table.values()) == 2 and len(table) == 3
-    value = {k: v['2'] - search.PRICE * v['ms'] for k, v in table.items() if '2' in v}
+    value = {k: v['2'] - search.PRICE * v['seconds'] for k, v in table.items() if '2' in v}
     assert best == max(value, key=value.get)
