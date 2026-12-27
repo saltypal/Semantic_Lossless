@@ -54,7 +54,7 @@ Turn on **GPU T4 x2** and **Internet**. Attach the output of step 1. Set `RUN` b
 | RUN | What it does | Also attach |
 |---|---|---|
 | `base` | Our Swin encoder and decoder, with the options in `ENCODER` | - |
-| `search` | Tries 8 encoder designs briefly and keeps the best | - |
+| `search` | Hardware search: 8 light encoder designs, judged on quality and speed | - |
 | `gan` | The GAN on a finished Swin, which stays fixed | output of `base`, and the `flickr` pictures |
 | `joint` | The Swin and the GAN together | the same, and the output of `gan` |
 

@@ -13,7 +13,7 @@ Import `2_train.ipynb`, choose **GPU T4 x2** and Internet on, attach the picture
 | Order | RUN | What it does |
 |---|---|---|
 | 1 | `base` | Our Swin. `ENCODER` holds its options: `wavelet`, `even`, `mod`, `blocks` |
-| 1 | `search` | Tries 8 encoder designs briefly (successive halving) and keeps the best |
+| 1 | `search` | Hardware search: 8 light encoder designs (successive halving), judged on quality and speed |
 | 2 | `gan` | The GAN on a finished Swin |
 | 3 | `joint` | The Swin and the GAN together |
 
