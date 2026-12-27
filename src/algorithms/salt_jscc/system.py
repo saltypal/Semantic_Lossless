@@ -6,6 +6,7 @@ from torch import nn
 
 from .link import channel, keep, scale
 from .model import Decoder, Encoder, Generator
+from .nas import SuperEncoder
 
 
 class Base(nn.Module):
@@ -15,7 +16,9 @@ class Base(nn.Module):
         """encoder: options such as {'wavelet': True, 'even': True}."""
         super().__init__()
         self.settings = dict(encoder or {})
-        self.encoder, self.decoder = Encoder(**self.settings), Decoder(bool(self.settings.get('robust')))
+        whole = bool(self.settings.get('super'))        # every design at once, for the architecture search in nas.py
+        self.encoder, self.decoder = SuperEncoder() if whole else Encoder(**self.settings), Decoder(whole or bool(self.settings.get('robust')))
+        self.probe = None
 
     def forward(self, x, length, snr_db, fading=False, generator=None, told=None):
         """length and snr_db: one number per picture. told: the SNR that both sides believe, if it is not the true one.
@@ -23,7 +26,10 @@ class Base(nn.Module):
         told = snr_db if told is None else told
         values = self.encoder(x, length, told)
         mask = keep(length, values)
-        received = channel(scale(values, mask), snr_db, mask, fading, generator)
+        sent = scale(values, mask)
+        if self.probe is not None and self.training:    # only in training: can one plain layer read the picture from the values?
+            self.guess = nn.functional.pixel_shuffle(self.probe(sent), 16).float() + .5
+        received = channel(sent, snr_db, mask, fading, generator)
         x0, z = self.decoder(received, told, length)
         return x0.float(), z
 

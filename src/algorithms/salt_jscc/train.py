@@ -27,14 +27,14 @@ from torch import nn
 from torch.nn import functional as F
 
 from .data import Crops, Pictures, to_float, whole
-from .model import LENGTHS, Judge
+from .model import LENGTHS, MOST, Judge
 from .system import Base, Salt, grow, load
 
 COMMON = {'seed': 0, 'crop': 256, 'workers': 2, 'snr_low': -6., 'snr_high': 20., 'snr_error': 3., 'fading': False, 'average': .999,
           'warm_up': 1000, 'lr_end': 1e-6, 'check_every': 5000, 'check_pictures': 40, 'save_minutes': 20, 'print_every': 100,
           'odds': [.25, .35, .25, .15]}             # how often each ratio 1/48, 1/24, 1/16, 1/12 is trained
 STAGES = {
-    'base': {**COMMON, 'steps': 200_000, 'batch': 16, 'lr': 2e-4, 'sets': ['main'],
+    'base': {**COMMON, 'steps': 200_000, 'batch': 16, 'lr': 2e-4, 'sets': ['main'], 'detail': 0.,      # detail: weight of the probe loss, which asks the encoder to keep detail
              'encoder': {'wavelet': True, 'even': True, 'robust': True}},
     'gan': {**COMMON, 'steps': 30_000, 'batch': 8, 'lr': 1e-4, 'sets': ['main', 'flickr'],
             'looks': 1., 'judge': .05, 'colour': 10., 'meaning': 0.},    # meaning: weight of the DINOv2 loss
@@ -115,6 +115,8 @@ class Meaning(nn.Module):
 class BaseStage:
     def __init__(self, o, device, start):
         self.o, self.device, self.nets = o, device, {'main': Base(o['encoder'])}
+        if o['detail']:
+            self.nets['main'].probe = nn.Conv2d(MOST, 768, 1)
         if start:                                   # for example to continue an AWGN base on a fading channel
             grow(self.nets['main'], load(start).base)       # or to add RobustMod to a trained Swin
 
@@ -122,14 +124,18 @@ class BaseStage:
         n, snr, told = conditions(self.o, step, rank, len(x), self.device)
         x0, _ = wrapped['main'](x, n, snr, self.o['fading'], told=told)
         value = psnr_loss(x0, x)
-        return value, {'psnr': -value.detach()}
+        parts = {'psnr': -value.detach()}
+        if self.o['detail']:
+            probe = psnr_loss(self.nets['main'].guess, x)
+            value, parts['probe_psnr'] = value + self.o['detail'] * probe, -probe.detach()
+        return value, parts
 
     def groups(self, o):
         return None
 
     def finished(self, average):
         salt = Salt('base', self.o['encoder'])
-        salt.base.load_state_dict(average['main'].state_dict())
+        salt.base.load_state_dict({k: v for k, v in average['main'].state_dict().items() if not k.startswith('probe.')})
         return salt
 
 
@@ -221,7 +227,8 @@ def train(stage, data, out, o, start=None, resume=None, hours=10.5, warm=None, u
     work = KINDS[stage](o, device, start)
     nets = {k: m.to(device).train() for k, m in work.nets.items()}      # the Swin's EvenPower stays fixed after the base stage
     average = {'main': copy.deepcopy(nets['main']).eval().requires_grad_(False)}
-    wrapped = {k: nn.parallel.DistributedDataParallel(m, device_ids=[device.index] if gpu else None) if world > 1 else m
+    wrapped = {k: nn.parallel.DistributedDataParallel(m, device_ids=[device.index] if gpu else None,
+                                                       find_unused_parameters=bool(o.get('encoder', {}).get('super'))) if world > 1 else m
                for k, m in nets.items()}
     betas = (.9, .999) if stage == 'base' else (.5, .9)
     groups = {'main': work.groups(o)}

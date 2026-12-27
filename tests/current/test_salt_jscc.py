@@ -10,7 +10,7 @@ import pytest
 
 torch = pytest.importorskip('torch')
 
-from src.algorithms.salt_jscc import evaluate, prepare_data, search, train as training
+from src.algorithms.salt_jscc import evaluate, nas, prepare_data, search, train as training
 from src.algorithms.salt_jscc.data import Crops, Pictures, whole
 from src.algorithms.salt_jscc.link import channel, keep, pack, scale, symbols, unpack
 from src.algorithms.salt_jscc.model import LENGTHS, MOST, Encoder, EvenPower, SwinBlock, Wavelet, cost
@@ -98,6 +98,61 @@ def test_both_sides_are_told_a_slightly_wrong_snr():
     base, x = Base({'even': True, 'robust': True, 'widths': [64]}).eval(), torch.rand(1, 3, 128, 128)
     go = lambda **k: base(x, *at(), generator=torch.Generator().manual_seed(0), **k)[0]
     assert torch.equal(go(), go(told=at()[1])) and not torch.equal(go(), go(told=at(64, 5)[1]))
+
+
+def test_nas_shares_weights_and_really_builds_different_designs():
+    torch.manual_seed(0)
+    e, x = nas.SuperEncoder().eval(), torch.rand(1, 3, 128, 128)
+    r, seen = __import__('random').Random(0), []
+    with torch.no_grad():
+        for _ in range(6):
+            e.design = nas.random_design(r)
+            seen.append(e(x, *at()))
+        assert all(s.shape == (1, MOST, 8, 8) and s.isfinite().all() for s in seen)
+        assert not any(torch.allclose(a, b) for i, a in enumerate(seen) for b in seen[:i])
+        e.design = {'width': 160, 'blocks': [('swin', 2), ('swin', 2)]}
+        full = e(x, *at())
+        e.start.weight[160:] = 99                    # weights outside the design must not matter
+        e.places[0].q.weight[:, 160:] = 99
+        assert torch.equal(e(x, *at()), full)
+        twin = Encoder(wavelet=True, robust=True, widths=[160]).eval()              # the same design as an ordinary encoder
+        twin.stage1[0].scale.copy_(e.waves[0].scale)
+        twin.stage3[0].weight.copy_(e.start.weight[:160]), twin.stage3[0].bias.copy_(e.start.bias[:160])
+        for t, p in zip(twin.stage3[1], e.places):
+            t.norm1.weight.copy_(p.swin.norm1.weight[:160]), t.norm2.weight.copy_(p.swin.norm2.weight[:160])
+            t.qkv.weight.copy_(torch.cat([f.weight[:160, :160] for f in (p.q, p.k, p.v)])), t.qkv.bias.copy_(torch.cat([f.bias[:160] for f in (p.q, p.k, p.v)]))
+            t.out.weight.copy_(p.swin.out.weight[:160, :160]), t.out.bias.copy_(p.swin.out.bias[:160]), t.place.copy_(p.swin.place[:, :5])
+            t.mlp[0].weight.copy_(p.swin.mlp[0].weight[:320, :160]), t.mlp[0].bias.copy_(p.swin.mlp[0].bias[:320])
+            t.mlp[2].weight.copy_(p.swin.mlp[2].weight[:160, :320]), t.mlp[2].bias.copy_(p.swin.mlp[2].bias[:160])
+        twin.head[1].weight.copy_(e.head.weight[:, :160]), twin.head[1].bias.copy_(e.head.bias)
+        a, b = twin(x, *at()), e(x, *at())
+    print(twin.stage3[1][0].qkv.weight.shape, float((a - b).abs().max()))
+    assert torch.allclose(a, b, atol=1e-4)
+
+
+def test_the_detail_loss_reaches_the_encoder_and_leaves_no_trace(data, tmp_path):
+    stage, x = training.BaseStage({**small('base'), 'detail': .3}, 'cpu', None), torch.rand(2, 3, 128, 128)
+    net = stage.nets['main'].train()
+    probe = net(x, torch.tensor([32, 128]), torch.tensor([10., 10.])) and training.psnr_loss(net.guess, x)
+    probe.backward()
+    assert net.encoder.head[1].weight.grad.abs().sum() > 0 and net.decoder.start.weight.grad is None
+    training.train('base', data, tmp_path / 'detail', small('base', 'detail=0.3'))
+    assert load(tmp_path / 'detail/model.pt').base.probe is None
+
+
+def test_nas_evolution_finds_a_known_best():
+    want = {'width': 128, 'blocks': [('conv', 1)] * nas.PLACES}
+    judge = lambda d: {'value': (d['width'] == want['width']) + sum(tuple(b) == ('conv', 1) for b in d['blocks'])}
+    tried = nas.evolve(judge, generations=15)
+    assert tried[0]['value'] >= nas.PLACES and len({nas.key(t['design']) for t in tried}) == len(tried)
+    assert nas.count() == 27_305
+
+
+def test_nas_from_training_to_the_winner(data, tmp_path):
+    training.train('base', data, tmp_path / 'super', small('base', 'encoder={"super": true}'))
+    nas.main(['--model', str(tmp_path / 'super/model.pt'), '--data', str(data), '--out', str(tmp_path / 'nas.json'), '--pictures', '1', '--generations', '1', '--size', '3'])
+    result = json.loads((tmp_path / 'nas.json').read_text())
+    assert {'today', 'best', 'front', 'tried'} == set(result) and result['best']['ms'] > 0
 
 
 def test_the_first_32_values_are_sent_at_every_size():
