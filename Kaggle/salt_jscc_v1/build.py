@@ -60,7 +60,7 @@ Turn on **GPU T4 x2** and **Internet**. Attach the output of step 1. Set `RUN` b
 
 **If a run stops at the time limit,** attach its output to the same notebook and run it again. It continues by itself.'''),
          ('code', '''RUN = 'base'
-ENCODER = {'wavelet': True}      # for 'base' only. Also: 'even': True, 'mod': True, 'blocks': 6
+ENCODER = {'wavelet': True}      # for 'base' only. Also: 'even': True, 'robust': True, 'widths': [160]
 CHANGES = []            # normally empty. Example: ['batch=8']
 HOURS = 10.5            # stop and save after this time'''), ('code', GET_CODE), ('code', '''import json, torch
 from pathlib import Path
@@ -82,7 +82,7 @@ def newest(run, name):
     files = [p for p in Path('/kaggle/input').rglob('*.pt') if (p.parent.name, p.name) == (run, name) or p.name == f'{run}_{name}']
     return max(files, key=lambda p: torch.load(p, map_location='cpu', weights_only=True)['step'], default=None)
 out, resume = Path('/kaggle/working') / RUN, newest(RUN, 'last.pt')
-start = newest('base', 'model.pt') if RUN in ('gan', 'joint') else None
+start = newest('base' if RUN in ('gan', 'joint') else 'warm_base', 'model.pt') if RUN != 'search' else None     # warm_base: add RobustMod to a trained Swin
 warm = newest('warm_gan', 'last.pt') or (newest('gan', 'last.pt') if RUN == 'joint' else None)      # an earlier GAN
 assert start or RUN in ('base', 'search'), 'Attach the output of a base run'
 settings = list(CHANGES)
