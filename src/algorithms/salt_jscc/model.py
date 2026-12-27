@@ -1,13 +1,12 @@
-"""The five networks of SALT-JSCC V1.
+"""The networks of SALT-JSCC V1.
 
-device    Encoder     picture -> base values (the first 28, 60, 92 or 124 per 16x16 patch are sent)
-          Hyperprior  picture -> hint (4 values per patch: how strong the lost detail is)
-receiver  Decoder     base -> faithful picture x0
-          Generator   x0 + hint -> texture; final picture = x0 + strength * texture
+device    Encoder     picture -> values (the first 32, 64, 96 or 128 per 16x16 patch are sent)
+receiver  Decoder     received values -> faithful picture x0
+          Generator   x0 + decoder features -> texture; final picture = x0 + strength * texture
 training  Judge       tells real pictures from generated ones
 
 Swin blocks: Swin Transformer (2103.14030), used for JSCC by SwinJSCC (2308.09361).
-Light conv blocks: ConvNeXt style (2201.03545). Hyperprior: Balle 2018 (1802.01436).
+Light conv blocks: ConvNeXt style (2201.03545).
 """
 from __future__ import annotations
 
@@ -17,10 +16,8 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-HINT = 4                                            # hint values per 16x16 patch
-LENGTHS = {48: 28, 24: 60, 16: 92, 12: 124}         # total ratio 1/48 ... 1/12 -> base values per patch, beside a hint
-NO_HINT = {r: n + HINT for r, n in LENGTHS.items()}  # the same totals without a hint, for the fair comparison
-MOST = max(NO_HINT.values())
+LENGTHS = {48: 32, 24: 64, 16: 96, 12: 128}         # ratio 1/48 ... 1/12 -> values per patch
+MOST = max(LENGTHS.values())
 WINDOW = 8
 MULTIPLE = 128                                      # picture sides must be a multiple of this
 
@@ -91,30 +88,6 @@ class SwinBlock(nn.Module):
         return (x + self.mlp(self.norm2(x))).permute(0, 3, 1, 2)
 
 
-class WideBlock(SwinBlock):
-    """A window that sees itself sharply and its surroundings coarsely.
-
-    Beside its own 64 places, every 8x8 window also looks at a quarter-size copy (4x4) of the 16x16 area around
-    it. So it reaches neighbours in one step, without shifting. The idea is that of the Focal Transformer (2107.00641).
-    """
-
-    def __init__(self, dim, heads, grow):
-        super().__init__(dim, heads, 0, grow)
-        self.around = nn.Parameter(nn.init.trunc_normal_(torch.zeros(heads, WINDOW ** 2, 16), std=.02))
-
-    def forward(self, x):
-        b, c, h, w = x.shape
-        y = self.norm1(x.permute(0, 2, 3, 1))
-        coarse = F.pad(F.avg_pool2d(y.permute(0, 3, 1, 2), 4), (1, 1, 1, 1), mode='replicate')
-        coarse = coarse.unfold(2, 4, 2).unfold(3, 4, 2).permute(0, 2, 3, 4, 5, 1).reshape(-1, 16, c)
-        both = self.qkv(torch.cat([self._split(y), coarse], 1)).view(len(coarse), WINDOW ** 2 + 16, 3, self.heads, c // self.heads)
-        q, k, v = both.permute(2, 0, 3, 1, 4)
-        bias = torch.cat([self.place[self.apart].permute(2, 0, 1), self.around], 2)[None]
-        y = F.scaled_dot_product_attention(q[:, :, :WINDOW ** 2], k, v, attn_mask=bias.to(q.dtype))
-        x = x.permute(0, 2, 3, 1) + self._join(self.out(y.transpose(1, 2).reshape(-1, WINDOW ** 2, c)), h, w)
-        return (x + self.mlp(self.norm2(x))).permute(0, 3, 1, 2)
-
-
 class Wavelet(nn.Module):
     """Splits every 4x4 block into 1 rough and 15 detail values (two-level Haar, all bands), without losing anything.
 
@@ -134,9 +107,51 @@ class Wavelet(nn.Module):
         return F.conv2d(x.reshape(b * c, 1, h, w), self.waves.to(x.dtype), stride=4).reshape(b, 16 * c, h // 4, w // 4) * self.scale
 
 
-def swins(dim, heads, count, grow, wide=False):
-    return nn.Sequential(*(WideBlock(dim, heads, grow) if wide else SwinBlock(dim, heads, 0 if i % 2 == 0 else WINDOW // 2, grow)
-                           for i in range(count)))
+class EvenPower(nn.Module):
+    """Gives every value the same average power and an average of 0. Without this the later values faded to almost nothing.
+
+    Batch normalisation (1502.03167) without its learned scale. Average and power are fixed after training, so nothing
+    extra is sent. `frozen` keeps them fixed while a later stage trains.
+    """
+
+    def __init__(self, count):
+        super().__init__()
+        self.register_buffer('mean', torch.zeros(1, count, 1, 1))
+        self.register_buffer('power', torch.ones(1, count, 1, 1))
+        self.register_buffer('seen', torch.zeros(()))           # batches so far: the first ones count fully
+        self.frozen = False
+
+    def forward(self, v):
+        with torch.autocast(v.device.type, enabled=False):
+            v, mean, power = v.float(), self.mean, self.power
+            if self.training and not self.frozen:
+                mean, power = v.mean((0, 2, 3), keepdim=True), v.var((0, 2, 3), keepdim=True, unbiased=False)
+                with torch.no_grad():
+                    good = (torch.isfinite(mean) & torch.isfinite(power)).all()     # one bad half-precision step must not stay
+                    share = good * (1 / (self.seen + 1)).clamp(min=.01)
+                    self.mean.lerp_(mean.nan_to_num(0, 0, 0), share), self.power.lerp_(power.nan_to_num(0, 0, 0), share), self.seen.add_(good)
+            return (v - mean) / (power + 1e-9).sqrt()
+
+
+class ChannelMod(nn.Module):
+    """Tells the encoder the SNR and the number of values it may send: one scale and one shift per feature channel.
+
+    A very small version of the ModNets of SwinJSCC (2308.09361). Begins as "change nothing".
+    """
+
+    def __init__(self, *widths):
+        super().__init__()
+        self.widths, self.net = widths, nn.Sequential(nn.Linear(2, 32), nn.GELU(), nn.Linear(32, 2 * sum(widths)))
+        nn.init.zeros_(self.net[2].weight), nn.init.zeros_(self.net[2].bias)
+
+    def forward(self, length, snr_db):
+        """Returns one function per feature map."""
+        parts = self.net(torch.stack([length.float() / MOST, snr_db.float() / 10], 1))[:, :, None, None].split([2 * w for w in self.widths], 1)
+        return [lambda x, p=p: x * (1 + p.chunk(2, 1)[0]) + p.chunk(2, 1)[1] for p in parts]
+
+
+def swins(dim, heads, count, grow):
+    return nn.Sequential(*(SwinBlock(dim, heads, 0 if i % 2 == 0 else WINDOW // 2, grow) for i in range(count)))
 
 
 def enlarge(a, b):
@@ -149,19 +164,23 @@ def flat(value, like):
 
 
 class Encoder(nn.Module):
-    """wavelet and wide are two optional ways to take in the picture better. Short runs decide whether they stay."""
+    """Options, each kept only if a run shows that it helps: wavelet (kept), even power, mod, and the shape:
+    widths of the three stages (the last one a multiple of 32), and the number of blocks in the last stage, Swin or light conv."""
 
-    def __init__(self, wavelet=False, wide=False):
+    def __init__(self, wavelet=False, even=False, mod=False, widths=(48, 96, 160), blocks=2, swin=True):
         super().__init__()
-        self.stage1 = nn.Sequential(Wavelet() if wavelet else nn.PixelUnshuffle(4), nn.Conv2d(48, 48, 1), LightConv(48, 2), LightConv(48, 2))
-        self.stage2 = nn.Sequential(nn.Conv2d(48, 96, 2, 2), LightConv(96, 2), LightConv(96, 2))
-        self.stage3 = nn.Sequential(nn.Conv2d(96, 160, 2, 2), swins(160, 5, 2, 2, wide))
-        self.head = nn.Sequential(ChannelNorm(160), nn.Conv2d(160, MOST, 1))
+        a, b, c = widths
+        self.stage1 = nn.Sequential(Wavelet() if wavelet else nn.PixelUnshuffle(4), nn.Conv2d(48, a, 1), LightConv(a, 2), LightConv(a, 2))
+        self.stage2 = nn.Sequential(nn.Conv2d(a, b, 2, 2), LightConv(b, 2), LightConv(b, 2))
+        self.stage3 = nn.Sequential(nn.Conv2d(b, c, 2, 2), swins(c, c // 32, blocks, 2) if swin else nn.Sequential(*(LightConv(c, 2) for _ in range(blocks))))
+        self.head = nn.Sequential(ChannelNorm(c), nn.Conv2d(c, MOST, 1))
+        self.mod = ChannelMod(b, c) if mod else None
+        self.even = EvenPower(MOST) if even else nn.Identity()
 
-    def forward(self, x):
-        """x: 0 to 1. Returns the base values and the features the hyperprior also uses."""
-        features = self.stage3(self.stage2(self.stage1(x - .5)))
-        return self.head(features), features
+    def forward(self, x, length, snr_db):
+        """x: 0 to 1. length and snr_db: one number per picture. Returns all 128 values of every patch."""
+        middle, late = self.mod(length, snr_db) if self.mod else (lambda t: t,) * 2
+        return self.even(self.head(late(self.stage3(middle(self.stage2(self.stage1(x - .5)))))))
 
 
 class Decoder(nn.Module):
@@ -180,85 +199,34 @@ class Decoder(nn.Module):
         return self.finish(self.d(self.up3(z))) + .5, z
 
 
-class Hyperprior(nn.Module):
-    """Predicts, from the original alone, the log strength of the detail that the base will lose."""
-
-    def __init__(self):
-        super().__init__()
-        self.net = nn.Sequential(nn.Conv2d(768 + 160 + 1, 128, 1), nn.GELU(), nn.Conv2d(128, 128, 3, padding=1, groups=128),
-                                 nn.GELU(), nn.Conv2d(128, HINT, 1))
-        self.register_buffer('mean', torch.zeros(HINT))         # fixed after training; known to both sides
-        self.register_buffer('std', torch.ones(HINT))
-
-    def forward(self, x, features, length):
-        return self.net(torch.cat([F.pixel_unshuffle(x - .5, 16), features, flat(length / MOST, features)], 1))
-
-    def to_link(self, hint):
-        return ((hint - self.mean.view(-1, 1, 1)) / self.std.view(-1, 1, 1)).clamp(-3, 3)
-
-    def from_link(self, value, snr_db):
-        snr = 10 ** (snr_db.view(-1, 1, 1, 1) / 10)             # trust a noisy value less: pull it to the average
-        return value * snr / (1 + snr) * self.std.view(-1, 1, 1) + self.mean.view(-1, 1, 1)
-
-
 class Generator(nn.Module):
     NOISE = 8
 
-    def __init__(self, dim=128, blocks=8, use_hint=True):
+    def __init__(self, dim=128, blocks=8):
         super().__init__()
-        self.use_hint = use_hint
-        self.start = nn.Conv2d(48 + 160 + HINT + self.NOISE + 1, dim, 1)
+        self.start = nn.Conv2d(48 + 160 + 1 + self.NOISE + 1, dim, 1)
         self.body, self.finish = nn.Sequential(*(LightConv(dim, 4) for _ in range(blocks))), nn.Conv2d(dim, 48, 3, padding=1)
         nn.init.zeros_(self.finish.weight), nn.init.zeros_(self.finish.bias)        # begins as "add nothing"
 
-    def forward(self, x0, z, hint, snr_db, noise=None):
-        """Returns the texture only. Final picture = x0 + strength * texture."""
+    def forward(self, x0, z, length, snr_db, noise=None):
+        """Everything it reads is already at the receiver. Returns the texture only: final picture = x0 + strength * texture."""
         noise = torch.randn(len(x0), self.NOISE, *z.shape[-2:], device=z.device, dtype=z.dtype) if noise is None else noise
-        hint = F.interpolate(hint, scale_factor=4, mode='bilinear') / 5 if self.use_hint else z.new_zeros(len(z), HINT, *z.shape[-2:])
-        inputs = [F.pixel_unshuffle(x0 - .5, 4), z, hint, noise, flat(snr_db / 10, z)]
+        inputs = [F.pixel_unshuffle(x0 - .5, 4), z, flat(length / MOST, z), noise, flat(snr_db / 10, z)]
         return F.pixel_shuffle(self.finish(self.body(self.start(torch.cat(inputs, 1)))), 4)
 
 
 class Judge(nn.Module):
-    """Sees a picture beside its faithful version and the hint. One answer per small area."""
+    """Sees a picture beside its faithful version. One answer per small area."""
 
     def __init__(self, dim=64):
         super().__init__()
-        norm, sizes = nn.utils.parametrizations.spectral_norm, (3 + 3 + HINT, dim, 2 * dim, 4 * dim, 8 * dim)
+        norm, sizes = nn.utils.parametrizations.spectral_norm, (3 + 3, dim, 2 * dim, 4 * dim, 8 * dim)
         layers = [m for i, (a, b) in enumerate(zip(sizes, sizes[1:]))
                   for m in (norm(nn.Conv2d(a, b, 4, 2 if i < 3 else 1, 1)), nn.LeakyReLU(.2))]
         self.net = nn.Sequential(*layers, norm(nn.Conv2d(sizes[-1], 1, 4, 1, 1)))
 
-    def forward(self, picture, x0, hint):
-        return self.net(torch.cat([picture * 2 - 1, x0 * 2 - 1, F.interpolate(hint, scale_factor=16) / 5], 1))
-
-
-class Bands(nn.Module):
-    """Log strength of coarse, medium and fine brightness detail and of colour detail, per 16x16 patch.
-
-    A fixed 8x8 frequency transform. Same definition as experiments/salt_jscc_v1_prototype/hint.py.
-    """
-
-    def __init__(self):
-        super().__init__()
-        k = torch.arange(8.)
-        t = math.sqrt(2 / 8) * torch.cos(math.pi * (2 * k[None] + 1) * k[:, None] / 16)
-        t[0] /= math.sqrt(2)
-        colour = F.normalize(torch.tensor([[1., 1, 1], [1, 0, -1], [1, -2, 1]]), dim=1)
-        f = k[:, None] + k[None]
-        bright = torch.where(f < 3, 0, torch.where(f < 7, 1, 2)).flatten()
-        self.register_buffer('colour', colour[:, :, None, None], persistent=False)
-        self.register_buffer('waves', torch.einsum('ai,bj->abij', t, t).reshape(64, 1, 8, 8), persistent=False)
-        self.register_buffer('share', torch.stack([(bright == b).float() / (bright == b).sum() for b in range(3)]), persistent=False)
-
-    def forward(self, x):
-        """x: picture or difference on a 0 to 1 scale -> B x 4 x H/16 x W/16."""
-        b, _, h, w = x.shape
-        with torch.autocast(x.device.type, enabled=False):          # the squares are too large for half precision
-            c = F.conv2d(x.float() * 255, self.colour).reshape(3 * b, 1, h, w)
-            e = F.conv2d(c, self.waves, stride=8).square().view(b, 3, 64, h // 8, w // 8)
-            e = torch.cat([torch.einsum('bfhw,kf->bkhw', e[:, 0], self.share), e[:, 1:].mean((1, 2))[:, None]], 1)
-            return torch.log(F.avg_pool2d(e, 2) + .05)
+    def forward(self, picture, x0):
+        return self.net(torch.cat([picture * 2 - 1, x0 * 2 - 1], 1))
 
 
 def cost(network, *inputs):
@@ -271,7 +239,7 @@ def cost(network, *inputs):
         elif isinstance(m, nn.Linear):
             total[0] += o.numel() * m.in_features
         else:
-            total[0] += 2 * i[0].shape[-2:].numel() * (WINDOW ** 2 + 16 * isinstance(m, WideBlock)) * i[0].shape[1]
+            total[0] += 2 * i[0].shape[-2:].numel() * WINDOW ** 2 * i[0].shape[1]
     for m in network.modules():
         if isinstance(m, (nn.Conv2d, nn.Linear, SwinBlock)):
             hooks.append(m.register_forward_hook(count))

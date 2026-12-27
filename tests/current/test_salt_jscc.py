@@ -1,5 +1,4 @@
 """SALT-JSCC V1 on the CPU with random weights. These tests check the plumbing, not picture quality."""
-import importlib.util
 import json
 from pathlib import Path
 import sys
@@ -11,11 +10,11 @@ import pytest
 
 torch = pytest.importorskip('torch')
 
-from src.algorithms.salt_jscc import evaluate, prepare_data, train as training
+from src.algorithms.salt_jscc import evaluate, prepare_data, search, train as training
 from src.algorithms.salt_jscc.data import Crops, Pictures, whole
 from src.algorithms.salt_jscc.link import channel, keep, pack, scale, symbols, unpack
-from src.algorithms.salt_jscc.model import HINT, LENGTHS, MOST, NO_HINT, Bands, Encoder, Generator, Hyperprior, SwinBlock, WideBlock, Wavelet, cost
-from src.algorithms.salt_jscc.system import Base, Salt, load
+from src.algorithms.salt_jscc.model import LENGTHS, MOST, Encoder, EvenPower, SwinBlock, Wavelet, cost
+from src.algorithms.salt_jscc.system import Salt, load
 from src.algorithms.salt_jscc.unpack import unpack as unpack_tiles
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -51,40 +50,59 @@ def data(tmp_path_factory):
     return root / 'data'
 
 
-def test_symbols_are_exact_with_and_without_hint():
+NEW = {'wavelet': True, 'even': True, 'mod': True}
+at = lambda n=64, snr=10.: (torch.tensor([n]), torch.tensor([float(snr)]))
+
+
+def test_symbols_are_exact():
     for ratio in LENGTHS:
-        assert symbols(512, 768, ratio) * ratio == 512 * 768 * 3
-        assert LENGTHS[ratio] + HINT == NO_HINT[ratio] <= MOST
+        assert symbols(512, 768, ratio) * ratio == 512 * 768 * 3 and LENGTHS[ratio] <= MOST
 
 
 def test_device_is_as_light_as_designed():
     x = torch.rand(1, 3, 512, 768)
-    encoder, hyper = Encoder().eval(), Hyperprior().eval()
-    features = encoder(x)[1]
-    assert cost(encoder, x) + cost(hyper, x, features, torch.tensor([60.])) < 2.4
+    assert cost(Encoder(**NEW).eval(), x, *at()) < 2.1
+    assert cost(Encoder(**NEW, blocks=6).eval(), x, *at()) < 3.5
 
 
-def test_encoder_options():
-    x, plain = torch.rand(1, 3, 512, 768), cost(Encoder().eval(), torch.rand(1, 3, 512, 768))
-    waves = Wavelet()
+def test_wavelet_loses_nothing():
+    waves, x = Wavelet(), torch.rand(1, 3, 128, 128)
     torch.nn.init.ones_(waves.scale)
-    assert torch.allclose(waves(x).square().sum(), x.square().sum(), rtol=1e-4)         # nothing is lost
-    assert cost(Encoder(True, True).eval(), x) < 1.1 * plain                            # at most 10% heavier
-    block, y = WideBlock(16, 2, 2).eval(), torch.randn(1, 16, 32, 32)
-    near, far = y.clone(), y.clone()
-    near[..., 8], far[..., 31] = 5 * torch.randn(1, 16, 32), 5 * torch.randn(1, 16, 32)     # not a constant: layer norm removes that
-    seen = lambda t: float((block(t) - block(y))[..., :8].abs().max())
-    assert seen(near) > 1e-4 and seen(far) == 0
+    assert torch.allclose(waves(x).square().sum(), x.square().sum(), rtol=1e-4)
+
+
+def test_every_value_gets_equal_power():
+    even, v = EvenPower(MOST), torch.randn(8, MOST, 16, 16) * torch.logspace(1, -3, MOST).view(-1, 1, 1) + 3
+    out = even(v)
+    assert torch.allclose(out.square().mean((0, 2, 3)), torch.ones(MOST), atol=.02)
+    for _ in range(1000):
+        even(v)
+    assert torch.allclose(even.eval()(v), out, atol=.02)                 # the fixed numbers used in tests agree with training
+    before = even.train().mean.clone()
+    even.frozen = True
+    even(v + 5)
+    assert torch.equal(even.mean, before)
+    even.frozen = False
+    even(v * float('nan'))
+    assert torch.equal(even.mean, before)
+
+
+def test_channel_mod_starts_neutral_and_then_uses_snr_and_size():
+    torch.manual_seed(0)
+    e, x = Encoder(**NEW).eval(), torch.rand(1, 3, 128, 128)
+    assert torch.equal(e(x, *at(32, 0)), e(x, *at(128, 15)))
+    torch.nn.init.normal_(e.mod.net[2].weight, std=.1)
+    a = e(x, *at(64, 10))
+    assert not torch.allclose(a, e(x, *at(64, 1))) and not torch.allclose(a, e(x, *at(32, 10)))
+    assert sum(p.numel() for p in e.mod.parameters()) < 20_000
 
 
 def test_sending_is_the_same_as_the_shortcut_used_in_training():
-    base, hint, n = torch.randn(1, MOST, 8, 16), torch.randn(1, HINT, 8, 16), torch.tensor([LENGTHS[24]])
-    sent = scale(base, keep(n, base))
-    air = pack(sent, hint, LENGTHS[24])
-    assert len(air) == symbols(128, 256, 24)
-    back, hint_back = unpack(air, 128, 256, LENGTHS[24])
-    assert torch.allclose(back, sent, atol=1e-6) and torch.allclose(hint_back, hint, atol=1e-6)
-    assert abs(float(air[:LENGTHS[24] * 64].abs().square().mean()) - 1) < 1e-4
+    values, n = torch.randn(1, MOST, 8, 16), torch.tensor([LENGTHS[24]])
+    sent = scale(values, keep(n, values))
+    air = pack(sent, LENGTHS[24])
+    assert len(air) == symbols(128, 256, 24) and abs(float(air.abs().square().mean()) - 1) < 1e-4
+    assert torch.allclose(unpack(air, 128, 256, LENGTHS[24]), sent, atol=1e-6)
 
 
 @pytest.mark.parametrize('snr', [0., 10.])
@@ -112,16 +130,6 @@ def test_shifted_windows_do_not_join_opposite_edges():
     assert moved[1:4].min() > 1e-3 and moved[-4:].max() < 1e-4
 
 
-def test_strength_matches_the_prototype():
-    folder = ROOT / 'experiments/salt_jscc_v1_prototype'
-    spec = importlib.util.spec_from_file_location('prototype_hint', folder / 'hint.py')
-    hint = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(hint)
-    a = np.random.default_rng(0).uniform(0, 255, (64, 96, 3))
-    ours = Bands()(torch.from_numpy(a / 255).permute(2, 0, 1)[None].float())[0].flatten(1).T
-    assert np.allclose(ours.numpy(), hint.strength(hint.to_freq(a)), atol=1e-3)
-
-
 def test_strength_zero_gives_the_faithful_picture():
     model, x = Salt().eval(), torch.rand(1, 3, 128, 128)
     torch.nn.init.normal_(model.generator.finish.weight)
@@ -133,12 +141,12 @@ def test_strength_zero_gives_the_faithful_picture():
 
 
 def test_half_precision_as_on_the_gpu():
-    model, x = Salt(encoder={'wavelet': True, 'wide': True}).eval(), torch.rand(1, 3, 512, 512)
+    model, x = Salt(encoder=NEW).eval(), torch.rand(1, 3, 512, 512)
     torch.nn.init.normal_(model.generator.finish.weight, std=.01)
     results = []
     for half in (False, True):
         with torch.inference_mode(), torch.autocast('cpu', torch.float16, enabled=half):
-            results.append(model(x, torch.tensor([124]), torch.tensor([10.]), generator=torch.Generator().manual_seed(0)))
+            results.append(model(x, torch.tensor([128]), torch.tensor([10.]), generator=torch.Generator().manual_seed(0)))
     for k in results[0]:
         assert (results[0][k] - results[1][k]).abs().max() < .03, k
 
@@ -168,21 +176,18 @@ def small(stage, *more):
                                         'print_every=2', *more])
 
 
-def test_all_three_stages_and_the_final_test(data, tmp_path, monkeypatch):
+def test_all_stages_and_the_final_test(data, tmp_path, monkeypatch):
     monkeypatch.setattr(training, 'looks_distance', lambda net, device: lambda a, b: (a - b).square().mean((1, 2, 3), keepdim=True))
-    training.train('base', data, tmp_path / 'base', small('base', 'encoder={"wavelet": true, "wide": true}'))
-    training.train('hyper', data, tmp_path / 'hyper', small('hyper'), tmp_path / 'base/model.pt')
-    training.train('gan', data, tmp_path / 'gan', small('gan'), tmp_path / 'hyper/model.pt')
-    training.train('gan', data, tmp_path / 'plain', small('gan', 'use_hint=false'), tmp_path / 'base/model.pt')
-    # the GAN can also start before the hyperprior exists, and be continued on a newer base
-    training.train('gan', data, tmp_path / 'early', small('gan'), tmp_path / 'base/model.pt')
-    training.train('gan', data, tmp_path / 'late', small('gan', 'steps=2'), tmp_path / 'hyper/model.pt', warm=tmp_path / 'early/last.pt')
-    assert load(tmp_path / 'late/model.pt').hyperprior is not None
-    base, final, plain = (load(tmp_path / k / 'model.pt') for k in ('base', 'gan', 'plain'))
-    for k, v in base.base.state_dict().items():                 # later stages must leave the base alone
-        assert torch.equal(v, final.base.state_dict()[k]) and torch.equal(v, plain.base.state_dict()[k])
-    assert plain.hyperprior is None
-    rows = evaluate.test(final, Pictures(data / 'kodak'), torch.device('cpu'), [10], 1)
+    training.train('base', data, tmp_path / 'base', small('base', f'encoder={json.dumps(NEW)}'))
+    training.train('gan', data, tmp_path / 'gan', small('gan'), tmp_path / 'base/model.pt')
+    training.train('joint', data, tmp_path / 'joint', small('joint'), tmp_path / 'base/model.pt', warm=tmp_path / 'gan/last.pt')
+    base, gan, joint = (load(tmp_path / k / 'model.pt') for k in ('base', 'gan', 'joint'))
+    first, after, together = (m.base.state_dict() for m in (base, gan, joint))
+    assert all(torch.equal(v, after[k]) for k, v in first.items())                  # the gan stage leaves the Swin alone
+    changed = {k for k, v in first.items() if not torch.equal(v, together[k])}
+    assert any(k.startswith('encoder') for k in changed) and any(k.startswith('decoder') for k in changed)
+    assert not any('even' in k for k in changed)
+    rows = evaluate.test(joint, Pictures(data / 'kodak'), torch.device('cpu'), [10], 1)
     assert {r['ratio'] for r in rows} == {'1/48', '1/24', '1/16', '1/12'} and all('final_psnr' in r for r in rows)
 
 
@@ -195,3 +200,14 @@ def test_a_split_run_equals_one_long_run(data, tmp_path, monkeypatch):
     assert all(torch.equal(a[k], b[k]) for k in a)
     with pytest.raises(SystemExit):
         training.train('base', data, tmp_path / 'other', small('base', 'lr=0.1'), resume=tmp_path / 'part/last.pt')
+
+
+def test_search_keeps_the_control_and_the_rule(data, tmp_path, monkeypatch):
+    assert all(search.weight(d) <= search.LIMIT for d in search.DESIGNS.values())
+    monkeypatch.setenv('PYTHONPATH', str(ROOT / 'src/algorithms'))
+    monkeypatch.setattr(search, 'DESIGNS', {'control': {}, 'other': {'widths': [16, 32, 64]}, 'conv': {'widths': [16, 32, 64], 'swin': False}})
+    small_run = ['batch=2', 'crop=128', 'workers=0', 'warm_up=1', 'check_every=1', 'check_pictures=1', 'print_every=1']
+    best = search.main(['--data', str(data), '--out', str(tmp_path / 's'), '--rounds', '[[1, 3], [2, 2]]', '--set', *small_run])
+    table = json.loads((tmp_path / 's/search.json').read_text())
+    assert '2' in table['control'] and sum('2' in v for v in table.values()) == 2 and len(table) == 3
+    assert best == 'control' or table[best]['2'] >= table['control']['2'] + .1

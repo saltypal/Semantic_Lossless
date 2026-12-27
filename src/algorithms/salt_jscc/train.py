@@ -1,13 +1,13 @@
-"""Trains SALT-JSCC V1 in three stages. Runs on one or two GPUs, stops at a time limit and continues later.
+"""Trains SALT-JSCC in stages, on one or two GPUs. A stage starts from the model.pt of the stage before.
 
     python -m salt_jscc.train base  --data DATA --out RUN
-    python -m salt_jscc.train hyper --data DATA --out RUN --start BASE/model.pt
-    python -m salt_jscc.train gan   --data DATA --out RUN --start HYPER/model.pt
-    torchrun --nproc_per_node=2 -m salt_jscc.train base --data DATA --out RUN          # both Kaggle GPUs
+    python -m salt_jscc.train gan   --data DATA --out RUN --start BASE/model.pt
+    python -m salt_jscc.train joint --data DATA --out RUN --start BASE/model.pt --warm GAN/last.pt
 
-A GAN started from the base alone uses the true strength of the missing detail as its hint, so it can train while the
-hyperprior trains elsewhere. Afterwards train it briefly on the finished hyper stage with --warm GAN/last.pt.
+gan leaves the Swin untouched. joint trains the Swin and the GAN together, so that the encoder learns to send what the
+final picture needs; the PSNR of the faithful picture holds it back. --warm takes only the GAN of an earlier run.
 
+Two GPUs: python -m torch.distributed.run --standalone --nproc_per_node=2 -m salt_jscc.train base ...
 Continue an unfinished run with --resume OLD_RUN/last.pt. Crops, channel and noise depend only on the seed and the
 step, so a split run is the same as one long run. Change a setting with, for example, --set steps=1000 lr=1e-4.
 """
@@ -27,21 +27,20 @@ from torch import nn
 from torch.nn import functional as F
 
 from .data import Crops, Pictures, to_float, whole
-from .link import channel
-from .model import LENGTHS, NO_HINT, Bands, Judge
-from .system import Base, Salt, load, missing_strength
+from .model import LENGTHS, Judge
+from .system import Base, Salt, load
 
 COMMON = {'seed': 0, 'crop': 256, 'workers': 2, 'snr_low': 0., 'snr_high': 15., 'fading': False, 'average': .999,
           'warm_up': 1000, 'lr_end': 1e-6, 'check_every': 5000, 'check_pictures': 40, 'save_minutes': 20, 'print_every': 100,
           'odds': [.25, .35, .25, .15]}             # how often each ratio 1/48, 1/24, 1/16, 1/12 is trained
 STAGES = {
     'base': {**COMMON, 'steps': 200_000, 'batch': 16, 'lr': 2e-4, 'sets': ['main'],
-             'encoder': {}},                         # or {"wavelet": true, "wide": true}
-    'hyper': {**COMMON, 'steps': 20_000, 'batch': 16, 'lr': 2e-4, 'sets': ['main']},
-    'gan': {**COMMON, 'steps': 100_000, 'batch': 8, 'lr': 1e-4, 'sets': ['main', 'flickr'], 'use_hint': True,
-            'looks': 1., 'judge': .05, 'colour': 10., 'obey': .1},
+             'encoder': {'wavelet': True}},          # also: "even": true, "mod": true, "blocks": 6
+    'gan': {**COMMON, 'steps': 30_000, 'batch': 8, 'lr': 1e-4, 'sets': ['main', 'flickr'],
+            'looks': 1., 'judge': .05, 'colour': 10.},
 }
-FIXED = ('seed', 'crop', 'steps', 'batch', 'lr', 'sets', 'snr_low', 'snr_high', 'fading', 'odds', 'use_hint', 'encoder')
+STAGES['joint'] = {**STAGES['gan'], 'lr': 5e-5, 'faithful': .03, 'swin_lr': .2}     # weight of x0's PSNR; the Swin learns more slowly
+FIXED = ('seed', 'crop', 'steps', 'batch', 'lr', 'sets', 'snr_low', 'snr_high', 'fading', 'odds', 'encoder')
 
 
 def options_for(stage, changes=()):
@@ -65,11 +64,10 @@ def psnr(picture, x):
     return 10 * torch.log10(255 ** 2 / error.square().mean((1, 2, 3)).clamp_min(1e-10))
 
 
-def conditions(o, step, rank, count, device, lengths):
-    """Random base length and SNR for every picture of the batch."""
+def conditions(o, step, rank, count, device):
+    """Random length and SNR for every picture of the batch."""
     r = random.Random(f'{o["seed"]}:conditions:{step}:{rank}')
-    pick = [r.choices(range(4), o['odds'])[0] for _ in range(count)]
-    n = [r.choice([list(v.values())[k] for v in lengths]) for k in pick]
+    n = [r.choices(list(LENGTHS.values()), o['odds'])[0] for _ in range(count)]
     return torch.tensor(n, device=device), torch.tensor([r.uniform(o['snr_low'], o['snr_high']) for _ in range(count)], device=device)
 
 
@@ -84,7 +82,7 @@ def looks_distance(net, device):
     return lpips.LPIPS(net=net, verbose=False).to(device).eval().requires_grad_(False)
 
 
-# ---------------------------------------------------------------- the three stages
+# ---------------------------------------------------------------- the stages
 class BaseStage:
     def __init__(self, o, device, start):
         self.o, self.device, self.nets = o, device, {'main': Base(o['encoder'])}
@@ -92,107 +90,75 @@ class BaseStage:
             self.nets['main'].load_state_dict(load(start).base.state_dict())
 
     def loss(self, x, step, rank, wrapped):
-        n, snr = conditions(self.o, step, rank, len(x), self.device, (LENGTHS, NO_HINT))
-        x0, _, _ = wrapped['main'](x, n, snr, self.o['fading'])
+        n, snr = conditions(self.o, step, rank, len(x), self.device)
+        x0, _ = wrapped['main'](x, n, snr, self.o['fading'])
         value = psnr_loss(x0, x)
         return value, {'psnr': -value.detach()}
 
+    def groups(self, o):
+        return None
+
     def finished(self, average):
-        salt = Salt(True, 'base', self.o['encoder'])
+        salt = Salt('base', self.o['encoder'])
         salt.base.load_state_dict(average['main'].state_dict())
         return salt
 
 
-class HyperStage:
-    def __init__(self, o, device, start):
-        self.o, self.device = o, device
-        self.salt, self.bands = load(start, device), Bands().to(device)
-        self.nets = {'main': Salt(True, 'hyper').hyperprior}
-
-    def loss(self, x, step, rank, wrapped):
-        n, _ = conditions(self.o, step, rank, len(x), self.device, (LENGTHS,))
-        with torch.no_grad():
-            target, features = missing_strength(self.bands, self.salt.base, x, n), self.salt.base.encoder(x)[1]
-        guess = wrapped['main'](x, features, n).float()
-        with torch.no_grad():
-            h = self.nets['main']
-            if torch.isfinite(guess).all():
-                h.mean.lerp_(guess.mean((0, 2, 3)), .01), h.std.lerp_(guess.std((0, 2, 3)).clamp_min(.1), .01)
-        return (torch.exp((target - guess).clamp(max=10)) + guess).mean(), {'off_by': (guess - target).abs().mean()}
-
-    def finished(self, average):
-        salt = Salt(True, 'hyper', self.salt.base.settings)
-        salt.base.load_state_dict(self.salt.base.state_dict()), salt.hyperprior.load_state_dict(average['main'].state_dict())
-        return salt
-
-
 class GanStage:
+    """gan: only the generator learns. joint: the Swin learns with it."""
+
     def __init__(self, o, device, start):
-        self.o, self.device = o, device
-        self.salt, self.bands = load(start, device), Bands().to(device)
-        self.truth = o['use_hint'] and self.salt.hyperprior is None     # hyperprior still in training: use the true strength
-        if self.truth:
-            self.salt = Salt(True, 'hyper', self.salt.base.settings).to(device).eval().requires_grad_(False)
-            self.salt.base.load_state_dict(load(start, device).base.state_dict())
-        self.nets = {'main': Salt(o['use_hint'], 'gan').generator, 'judge': Judge()}
+        self.o, self.device, self.joint = o, device, 'faithful' in o
+        before = load(start).base
+        salt = Salt('gan', before.settings)
+        salt.base.load_state_dict(before.state_dict()), salt.base.requires_grad_(self.joint)
+        if before.settings.get('even'):
+            salt.base.encoder.even.frozen = True
+        self.nets = {'main': salt, 'judge': Judge()}
         self.looks = looks_distance('vgg', device)
 
+    def groups(self, o):
+        salt = self.nets['main']
+        return [{'params': salt.generator.parameters()}] + ([{'params': salt.base.parameters(), 'share': o['swin_lr']}] if self.joint else [])
+
     def loss(self, x, step, rank, wrapped):
-        o, s, hint = self.o, self.salt, None
-        n, snr = conditions(o, step, rank, len(x), self.device, (LENGTHS if o['use_hint'] else NO_HINT,))
-        with torch.no_grad():
-            x0, z, features = s.base(x, n, snr, o['fading'])
-            if o['use_hint']:
-                if self.truth:
-                    sent, h = missing_strength(self.bands, s.base, x, n), s.hyperprior
-                    if torch.isfinite(sent).all():
-                        first = float(h.mean.abs().sum()) == 0
-                        h.mean.lerp_(sent.mean((0, 2, 3)), 1. if first else .01), h.std.lerp_(sent.std((0, 2, 3)).clamp_min(.1), 1. if first else .01)
-                else:
-                    sent = s.hyperprior(x, features, n).float()
-                hint = s.hyperprior.from_link(channel(s.hyperprior.to_link(sent), snr, 1., o['fading']), snr)
-            shown = hint if hint is not None else x0.new_zeros(len(x), 4, *(k // 16 for k in x.shape[-2:]))
-        texture = wrapped['main'](x0, z, hint, snr).float()
-        final = x0 + texture
+        o = self.o
+        n, snr = conditions(o, step, rank, len(x), self.device)
+        out = wrapped['main'](x, n, snr, fading=o['fading'])
+        x0, final = out['faithful'], out['final']
         self.nets['judge'].requires_grad_(False)
         parts = {'looks': self.looks(final * 2 - 1, x * 2 - 1).mean(),
-                 'judge': -self.nets['judge'](final, x0, shown).float().mean(),
-                 'colour': (F.avg_pool2d(texture, 8)).abs().mean()}
-        if hint is not None:
-            parts['obey'] = (self.bands(texture) - sent).abs().mean()
+                 'judge': -self.nets['judge'](final, x0).float().mean(),
+                 'colour': F.avg_pool2d(out['texture'], 8).abs().mean()}
+        if self.joint:
+            parts['faithful'] = psnr_loss(x0, x)
         self.nets['judge'].requires_grad_(True)
-        self.pair = x, final.detach(), x0, shown
+        self.pair = x, final.detach(), x0.detach()
         return sum(o[k] * v for k, v in parts.items()), {k: v.detach() for k, v in parts.items()}
 
     def judge_loss(self, wrapped):
-        x, final, x0, shown = self.pair
-        real, made = wrapped['judge'](torch.cat([x, final]), x0.repeat(2, 1, 1, 1), shown.repeat(2, 1, 1, 1)).float().chunk(2)
+        x, final, x0 = self.pair
+        real, made = wrapped['judge'](torch.cat([x, final]), x0.repeat(2, 1, 1, 1)).float().chunk(2)
         return F.relu(1 - real).mean() + F.relu(1 + made).mean()
 
     def finished(self, average):
-        salt = Salt(self.o['use_hint'], 'gan', self.salt.base.settings)
-        salt.base.load_state_dict(self.salt.base.state_dict()), salt.generator.load_state_dict(average['main'].state_dict())
-        if salt.hyperprior is not None:
-            salt.hyperprior.load_state_dict(self.salt.hyperprior.state_dict())
-        return salt
+        return average['main']
 
 
-KINDS = {'base': BaseStage, 'hyper': HyperStage, 'gan': GanStage}
+KINDS = {'base': BaseStage, 'gan': GanStage, 'joint': GanStage}
 
 
 @torch.no_grad()
 def check(salt, pictures, o, device, distance=None):
     """Validation pictures (never Kodak): faithful PSNR per ratio at 10 dB and at 1/24 for other SNRs, looks if there is a GAN."""
-    salt, bands, rows = salt.to(device).eval(), Bands().to(device), {}
+    salt, rows = salt.to(device).eval(), {}
     note = lambda k, v: rows.setdefault(k, []).append(float(v))
     for i, (_, x) in enumerate(whole(pictures, o['check_pictures'])):
         x = to_float(x, device)
         for ratio, snr in [(r, 10) for r in LENGTHS] + [(24, 1), (24, 4), (24, 13)]:
-            n, s = (torch.tensor([v], device=device) for v in ((LENGTHS if salt.use_hint else NO_HINT)[ratio], float(snr)))
+            n, s = (torch.tensor([v], device=device) for v in (LENGTHS[ratio], float(snr)))
             with torch.autocast(device.type, torch.float16, enabled=device.type == 'cuda'):
                 out = salt(x, n, s, fading=o['fading'], generator=torch.Generator(device).manual_seed(i))
-                if 'hint' in out and snr == 10:
-                    note(f'hint_off_by_1/{ratio}', (out['hint'] - missing_strength(bands, salt.base, x, n)).abs().mean())
             note(f'faithful_1/{ratio}_{snr}dB', psnr(out['faithful'], x))
             if 'final' in out and snr == 10:
                 note(f'final_1/{ratio}_{snr}dB', psnr(out['final'], x))
@@ -208,7 +174,7 @@ def save(path, value):
     part.replace(path)
 
 
-def train(stage, data, out, o, start=None, resume=None, hours=10.5, warm=None):
+def train(stage, data, out, o, start=None, resume=None, hours=10.5, warm=None, until=None):
     rank, world = int(os.environ.get('RANK', 0)), int(os.environ.get('WORLD_SIZE', 1))
     gpu, begun, out = torch.cuda.is_available(), time.monotonic(), Path(out)
     device = torch.device('cuda', int(os.environ.get('LOCAL_RANK', 0))) if gpu else torch.device('cpu')
@@ -222,22 +188,23 @@ def train(stage, data, out, o, start=None, resume=None, hours=10.5, warm=None):
     out.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(o['seed'])
     work = KINDS[stage](o, device, start)
-    nets = {k: m.to(device).train() for k, m in work.nets.items()}
+    nets = {k: m.to(device).train() for k, m in work.nets.items()}      # the Swin's EvenPower stays fixed after the base stage
     average = {'main': copy.deepcopy(nets['main']).eval().requires_grad_(False)}
     wrapped = {k: nn.parallel.DistributedDataParallel(m, device_ids=[device.index] if gpu else None) if world > 1 else m
                for k, m in nets.items()}
-    betas = (.5, .9) if stage == 'gan' else (.9, .999)
-    optimizers = {k: torch.optim.AdamW(m.parameters(), o['lr'], betas=betas, weight_decay=1e-4) for k, m in nets.items()}
+    betas = (.9, .999) if stage == 'base' else (.5, .9)
+    groups = {'main': work.groups(o)}
+    optimizers = {k: torch.optim.AdamW(groups.get(k) or m.parameters(), o['lr'], betas=betas, weight_decay=1e-4) for k, m in nets.items()}
     scalers = {k: torch.amp.GradScaler('cuda', enabled=gpu) for k in nets}
     first, spent = 0, 0.
-    if warm and not resume:                         # networks from an earlier run, for example trained on an older base
+    if warm and not resume:                         # only the GAN of an earlier run: the Swin comes from --start
         old = torch.load(warm, map_location='cpu', weights_only=True)
-        if old['stage'] != stage:
-            raise SystemExit(f'--warm is a {old["stage"]} run, not {stage}')
-        for k in nets:
-            nets[k].load_state_dict(old['nets'][k])
-        nets['main'].load_state_dict(old['average']), average['main'].load_state_dict(old['average'])
-        del old
+        if stage == 'base' or old['stage'] == 'base':
+            raise SystemExit('--warm takes a GAN run, for the gan or joint stage')
+        texture = {k.removeprefix('generator.'): v for k, v in old['average'].items() if k.startswith('generator.')}
+        nets['main'].generator.load_state_dict(texture), average['main'].generator.load_state_dict(texture)
+        nets['judge'].load_state_dict(old['nets']['judge'])
+        del old, texture
     if resume:
         old = torch.load(resume, map_location='cpu', weights_only=True)
         changed = [k for k in FIXED if k in o and old['options'].get(k) != o[k]]
@@ -251,7 +218,7 @@ def train(stage, data, out, o, start=None, resume=None, hours=10.5, warm=None):
     pictures, validation = Pictures([data / s for s in o['sets']]), Pictures(data / 'validation')
     order = [[(s * world + rank) * size + k for k in range(size)] for s in range(first, o['steps'])]
     loader = torch.utils.data.DataLoader(Crops(pictures, o['crop'], o['seed']), batch_sampler=order, num_workers=o['workers'], pin_memory=gpu)
-    distance = looks_distance('alex', device) if stage == 'gan' and rank == 0 else None
+    distance = looks_distance('alex', device) if stage != 'base' and rank == 0 else None
 
     def log(**row):
         if rank == 0:
@@ -266,7 +233,7 @@ def train(stage, data, out, o, start=None, resume=None, hours=10.5, warm=None):
                                'nets': {k: m.state_dict() for k, m in nets.items()}, 'average': average['main'].state_dict(),
                                'optimizers': {k: v.state_dict() for k, v in optimizers.items()}, 'scalers': {k: v.state_dict() for k, v in scalers.items()}})
         salt = work.finished(average)
-        save(out / 'model.pt', {'stage': stage, 'use_hint': salt.use_hint, 'encoder': salt.base.settings, 'model': salt.state_dict(), 'step': step, 'options': o, 'finished': finished})
+        save(out / 'model.pt', {'stage': stage, 'encoder': salt.base.settings, 'model': salt.state_dict(), 'step': step, 'options': o, 'finished': finished})
 
     def improve(name, loss):
         optimizers[name].zero_grad(set_to_none=True)
@@ -283,7 +250,7 @@ def train(stage, data, out, o, start=None, resume=None, hours=10.5, warm=None):
         x = to_float(x, device)
         for opt in optimizers.values():
             for g in opt.param_groups:
-                g['lr'] = rate(o, step)
+                g['lr'] = rate(o, step) * g.get('share', 1.)
         with torch.autocast(device.type, torch.float16, enabled=gpu):
             loss, parts = work.loss(x, step, rank, wrapped)
         bad = 0 if torch.isfinite(loss) else bad + 1
@@ -325,6 +292,9 @@ def train(stage, data, out, o, start=None, resume=None, hours=10.5, warm=None):
             if world > 1:
                 torch.distributed.barrier()
             clock = time.monotonic()
+        if step == until and step < o['steps']:        # the architecture search looks here and may continue later
+            store(step)
+            break
         if step == o['steps']:
             store(step, True)
             log(finished=True, step=step, hours=round(spent + (time.monotonic() - begun) / 3600, 2))
@@ -340,11 +310,12 @@ def main():
     p.add_argument('--data', required=True), p.add_argument('--out', required=True)
     p.add_argument('--start', help='model.pt of the stage before'), p.add_argument('--resume', help='last.pt of the same stage')
     p.add_argument('--warm', help='last.pt of an earlier run of this stage: start from its networks, with a new schedule')
+    p.add_argument('--until', type=int, help='pause at this step, without changing the schedule')
     p.add_argument('--hours', type=float, default=10.5), p.add_argument('--set', nargs='*', default=[], metavar='NAME=VALUE')
     a = p.parse_args()
     if a.stage != 'base' and not a.start:
-        p.error('--start is needed: the hyper stage starts from the base, the GAN from the hyper stage or the base')
-    train(a.stage, a.data, a.out, options_for(a.stage, a.set), a.start, a.resume, a.hours, a.warm)
+        p.error('--start is needed: the model.pt of the base stage')
+    train(a.stage, a.data, a.out, options_for(a.stage, a.set), a.start, a.resume, a.hours, a.warm, a.until)
 
 
 if __name__ == '__main__':

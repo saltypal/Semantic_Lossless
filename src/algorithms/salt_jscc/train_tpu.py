@@ -2,7 +2,7 @@
 
     python -m salt_jscc.train_tpu --data DATA --out RUN --set steps=600
 
-model.pt has the same form as on a GPU, so the hyperprior and the GAN can start from it there. last.pt continues only on
+model.pt has the same form as on a GPU, so the GAN can start from it there. last.pt continues only on
 the same number of TPU cores. A TPU compiles the whole step first and again whenever a shape changes: the log therefore
 counts the compiles, and that number must stop growing.
 """
@@ -85,7 +85,7 @@ def work(_, data, out, o, resume, hours):
                                'nets': {'main': to_cpu(net.state_dict())}, 'average': to_cpu(average.state_dict()),
                                'optimizers': {'main': to_cpu(optimizer.state_dict())}})
         salt = stage.finished({'main': average})
-        save(out / 'model.pt', {'stage': 'base', 'use_hint': salt.use_hint, 'encoder': salt.base.settings, 'model': salt.state_dict(),
+        save(out / 'model.pt', {'stage': 'base', 'encoder': salt.base.settings, 'model': salt.state_dict(),
                                 'step': step, 'options': o, 'finished': finished})
 
     log(stage='base', pictures=len(pictures), first_step=first, tpu_cores=world, device=xr.device_type(), options=o)
@@ -104,7 +104,7 @@ def work(_, data, out, o, resume, hours):
         optimizer.step()
         with torch.no_grad():
             new = torch.tensor(1 - min(o['average'], (step + 1) / (step + 10)), dtype=torch.float32).to(device)
-            for a, b in zip(average.parameters(), net.parameters()):
+            for a, b in zip(average.state_dict().values(), net.state_dict().values()):
                 a.add_((b - a) * new)
         for k, v in parts.items():
             sums[k] = sums.get(k, 0) + v.detach().float().nan_to_num(0, 0, 0)

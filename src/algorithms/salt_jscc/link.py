@@ -6,11 +6,11 @@ from __future__ import annotations
 
 import torch
 
-from .model import HINT, LENGTHS, MOST
+from .model import LENGTHS, MOST
 
 
 def keep(length, like):
-    """1 for the base values that are sent, 0 for the rest. length: one number per picture."""
+    """1 for the values that are sent, 0 for the rest. length: one number per picture."""
     return (torch.arange(like.shape[1], device=like.device)[None] < length.view(-1, 1)).float()[:, :, None, None]
 
 
@@ -33,18 +33,18 @@ def channel(values, snr_db, mask=1., fading=False, generator=None):
 
 
 def symbols(height, width, ratio):
-    """Complex symbols for one picture, hint included."""
-    return height * width // 256 * (LENGTHS[ratio] + HINT) // 2
+    """Complex symbols for one picture."""
+    return height * width // 256 * LENGTHS[ratio] // 2
 
 
-def pack(base, hint, length):
+def pack(values, length):
     """What really goes on the air for one picture: a vector of complex symbols."""
-    v = torch.cat([base[0, :length].flatten(), hint[0].flatten()]).view(-1, 2)
+    v = values[0, :length].reshape(-1, 2)
     return torch.complex(v[:, 0], v[:, 1]) / 2 ** .5
 
 
 def unpack(received, height, width, length):
     v, h, w = torch.view_as_real(received).flatten() * 2 ** .5, height // 16, width // 16
-    base = v.new_zeros(1, MOST, h, w)
-    base[0, :length] = v[:length * h * w].view(length, h, w)
-    return base, v[length * h * w:].view(1, HINT, h, w)
+    values = v.new_zeros(1, MOST, h, w)
+    values[0, :length] = v.view(length, h, w)
+    return values

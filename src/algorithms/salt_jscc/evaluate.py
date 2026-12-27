@@ -2,7 +2,7 @@
 
     python -m salt_jscc.evaluate --model RUN/model.pt --data DATA --set kodak --out RUN/test_kodak
 
-Every ratio counts all symbols, hint included. PSNR after rounding to 8 bits; pictures cut to a multiple of 128.
+Every ratio counts all symbols. PSNR after rounding to 8 bits; pictures cut to a multiple of 128.
 """
 import argparse
 import json
@@ -14,7 +14,7 @@ import torch
 
 from .data import Pictures, to_float, whole
 from .link import symbols
-from .model import LENGTHS, NO_HINT
+from .model import LENGTHS
 from .system import load
 from .train import psnr
 
@@ -31,7 +31,7 @@ def test(model, pictures, device, snrs, seeds, distance=None, fading=False, keep
         for ratio in LENGTHS:
             for snr in snrs:
                 for seed in range(seeds):
-                    n = torch.tensor([(LENGTHS if model.use_hint else NO_HINT)[ratio]], device=device)
+                    n = torch.tensor([LENGTHS[ratio]], device=device)
                     with torch.autocast(device.type, torch.float16, enabled=device.type == 'cuda'):
                         out = model(x, n, torch.tensor([float(snr)], device=device), fading=fading,
                                     generator=torch.Generator(device).manual_seed(1000 * seed + i))
