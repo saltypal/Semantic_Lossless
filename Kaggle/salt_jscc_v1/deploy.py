@@ -2,8 +2,8 @@
 the picture sets with --public: one account prepares them once and all accounts read them.
 
     python Kaggle/salt_jscc_v1/deploy.py prepare                      # step 1, no GPU
-    python Kaggle/salt_jscc_v1/deploy.py compare_plain                # step 2, uses GPU hours
-    python Kaggle/salt_jscc_v1/deploy.py base --encoder '{"wavelet": true}' --inputs USER/salt-base
+    python Kaggle/salt_jscc_v1/deploy.py base --part even --encoder '{"wavelet": true, "even": true}'       # step 2, uses GPU hours
+    python Kaggle/salt_jscc_v1/deploy.py gan --inputs USER/salt-base-even
     add --dry to only write the folder and show it
 """
 import argparse
@@ -14,7 +14,7 @@ import subprocess
 import tempfile
 
 HERE = Path(__file__).resolve().parent
-RUNS = ('compare_plain', 'compare_wavelet', 'compare_wide', 'compare_both', 'base', 'hyper', 'gan', 'gan_no_hint', 'tpu_test', 'tpu_rehearsal')      # the rehearsal needs no TPU
+RUNS = ('base', 'search', 'gan', 'joint', 'tpu_test', 'tpu_rehearsal')      # the rehearsal needs no TPU
 
 
 def build(run, user, encoder='{}', pictures=None, inputs=(), changes=(), hours=10.5, part='', files=()):

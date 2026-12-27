@@ -53,22 +53,18 @@ Turn on **GPU T4 x2** and **Internet**. Attach the output of step 1. Set `RUN` b
 
 | RUN | What it does | Also attach |
 |---|---|---|
-| `compare_plain`, `compare_wavelet`, `compare_wide`, `compare_both` | Short runs that choose the encoder. One per account | - |
-| `base` | Our Swin encoder and decoder. Set `ENCODER` to the winner first | - |
-| `hyper` | The hyperprior | output of `base` |
-| `gan` | The GAN with the hint | output of `hyper`, and the `flickr` pictures |
-| `gan_no_hint` | The same GAN without the hint | output of `base`, and the `flickr` pictures |
+| `base` | Our Swin encoder and decoder, with the options in `ENCODER` | - |
+| `search` | Tries 8 encoder designs briefly and keeps the best | - |
+| `gan` | The GAN on a finished Swin, which stays fixed | output of `base`, and the `flickr` pictures |
+| `joint` | The Swin and the GAN together | the same, and the output of `gan` |
 
 **If a run stops at the time limit,** attach its output to the same notebook and run it again. It continues by itself.'''),
-         ('code', '''RUN = 'compare_plain'
-ENCODER = {}            # for 'base' only: {}, {'wavelet': True}, {'wide': True} or {'wavelet': True, 'wide': True}
+         ('code', '''RUN = 'base'
+ENCODER = {'wavelet': True}      # for 'base' only. Also: 'even': True, 'mod': True, 'blocks': 6
 CHANGES = []            # normally empty. Example: ['batch=8']
 HOURS = 10.5            # stop and save after this time'''), ('code', GET_CODE), ('code', '''import json, torch
 from pathlib import Path
-OPTIONS = {'plain': {}, 'wavelet': {'wavelet': True}, 'wide': {'wide': True}, 'both': {'wavelet': True, 'wide': True}}
-STAGE = {'hyper': 'hyper', 'gan': 'gan', 'gan_no_hint': 'gan'}.get(RUN, 'base')
-BEFORE = {'hyper': ['base'], 'gan': ['hyper', 'base'], 'gan_no_hint': ['base']}.get(RUN, [])
-assert RUN in ('base', 'hyper', 'gan', 'gan_no_hint') or RUN.removeprefix('compare_') in OPTIONS, RUN
+assert RUN in ('base', 'search', 'gan', 'joint'), RUN
 gpus = torch.cuda.device_count()
 assert gpus, 'Turn on GPU T4 x2'
 found = list(Path('/kaggle/input').rglob('index.json'))
@@ -79,53 +75,51 @@ for f in found:                                     # the picture sets may sit i
 print('Picture sets:', sorted(p.name for p in data.iterdir()), '| GPUs:', gpus)
 assert (data / 'main').exists() and (data / 'validation').exists(), 'Attach the output of step 1'
 plain = Path('/tmp/plain')                          # unpack the training pictures once: the GPUs then never wait for them
-for name in ('main', *(['flickr'] if STAGE == 'gan' else [])):
+for name in ('main', *(['flickr'] if RUN in ('gan', 'joint') else [])):
     run(sys.executable, '-m', 'salt_jscc.unpack', data / name, plain / name)
     (data / name).unlink(), (data / name).symlink_to(plain / name)
 def newest(run, name):
     files = [p for p in Path('/kaggle/input').rglob('*.pt') if (p.parent.name, p.name) == (run, name) or p.name == f'{run}_{name}']
     return max(files, key=lambda p: torch.load(p, map_location='cpu', weights_only=True)['step'], default=None)
 out, resume = Path('/kaggle/working') / RUN, newest(RUN, 'last.pt')
-start = next((f for f in (newest(b, 'model.pt') for b in BEFORE) if f), None)
-warm = newest('warm_' + RUN, 'last.pt')             # an earlier hyperprior or GAN, trained on an older base
-assert start or not BEFORE, f'Attach the output of one of these runs: {BEFORE}'
+start = newest('base', 'model.pt') if RUN in ('gan', 'joint') else None
+warm = newest('warm_gan', 'last.pt') or (newest('gan', 'last.pt') if RUN == 'joint' else None)      # an earlier GAN
+assert start or RUN in ('base', 'search'), 'Attach the output of a base run'
 settings = list(CHANGES)
-if RUN.startswith('compare_'):
-    settings += ['steps=20000', 'encoder=' + json.dumps(OPTIONS[RUN.removeprefix('compare_')])]
 if RUN == 'base':
     settings += ['encoder=' + json.dumps(ENCODER)]
-if RUN == 'gan_no_hint':
-    settings += ['use_hint=false']
 print('Continue from:', resume, '| Start from:', start, '| Warm start:', warm, '| Settings:', settings)
-if STAGE == 'gan' or RUN == 'base':
-    run(sys.executable, '-m', 'pip', 'install', '-q', '--no-deps', 'lpips==0.1.4')'''),
+run(sys.executable, '-m', 'pip', 'install', '-q', '--no-deps', 'lpips==0.1.4')'''),
          ('code', '''# Gate 0: learn 10 pictures by heart first. If this fails, stop: a long run would be wasted.
 if RUN == 'base' and resume is None:
-    run(sys.executable, '-m', 'salt_jscc.learn_by_heart', '--data', data)'''),
-         ('code', '''command = [sys.executable, '-m', 'torch.distributed.run', '--standalone', f'--nproc_per_node={gpus}', '-m', 'salt_jscc.train', STAGE,
+    run(sys.executable, '-m', 'salt_jscc.learn_by_heart', '--data', data, '--encoder', json.dumps(ENCODER))'''),
+         ('code', '''command = [sys.executable, '-m', 'torch.distributed.run', '--standalone', f'--nproc_per_node={gpus}', '-m', 'salt_jscc.train', RUN,
            '--data', data, '--out', out, '--hours', HOURS]
 if resume: command += ['--resume', resume]
 elif warm: command += ['--warm', warm]
 if start: command += ['--start', start]
+if RUN == 'search':
+    command = [sys.executable, '-m', 'salt_jscc.search', '--data', data, '--out', out, '--hours', HOURS]
 run(*command, *(['--set', *settings] if settings else []))'''),
          ('code', '''# Results. Kodak is used only for finished runs, never to choose between them.
-rows = [json.loads(line) for line in (out / 'log.jsonl').read_text().splitlines()]
-checks = [r for r in rows if 'validation' in r]
-if checks:
-    v = checks[-1]['validation']
-    print('step', checks[-1]['step'], json.dumps(v, indent=1))
-    print('SCORE for comparing encoders (mean PSNR over the four ratios, 10 dB): %.3f dB' % (sum(v[f'faithful_1/{r}_10dB'] for r in (48, 24, 16, 12)) / 4))
-finished = torch.load(out / 'model.pt', map_location='cpu', weights_only=True)['finished']
-print('FINISHED' if finished else 'NOT FINISHED: attach this output to the same notebook and run it again')
-if finished and RUN in ('base', 'gan', 'gan_no_hint') and (data / 'kodak').exists():
-    run(sys.executable, '-m', 'salt_jscc.evaluate', '--model', out / 'model.pt', '--data', data, '--set', 'kodak', '--out', out / 'test_kodak')''')]
+if RUN != 'search':        # the search has printed its result above
+    rows = [json.loads(line) for line in (out / 'log.jsonl').read_text().splitlines()]
+    checks = [r for r in rows if 'validation' in r]
+    if checks:
+        v = checks[-1]['validation']
+        print('step', checks[-1]['step'], json.dumps(v, indent=1))
+        print('SCORE for comparing encoders (mean PSNR over the four ratios, 10 dB): %.3f dB' % (sum(v[f'faithful_1/{r}_10dB'] for r in (48, 24, 16, 12)) / 4))
+    finished = torch.load(out / 'model.pt', map_location='cpu', weights_only=True)['finished']
+    print('FINISHED' if finished else 'NOT FINISHED: attach this output to the same notebook and run it again')
+    if finished and (data / 'kodak').exists():
+        run(sys.executable, '-m', 'salt_jscc.evaluate', '--model', out / 'model.pt', '--data', data, '--set', 'kodak', '--out', out / 'test_kodak')''')]
 
 
 TPU = [('markdown', '''# SALT-JSCC: the Swin stage on a TPU
 Backup for when no GPU is free. Turn on **TPU v5e-8** and **Internet**, and attach the output of step 1.
 Without a TPU it only rehearses: the same compiler on the processor, a few tiny steps.'''),
        ('code', '''RUNS = {'speed16': ['steps=600', 'batch=16', 'check_pictures=8'], 'speed64': ['steps=600', 'batch=64', 'check_pictures=8']}
-ENCODER = {}
+ENCODER = {'wavelet': True}
 HOURS = 0.7             # limit for each run'''), ('code', GET_CODE), ('code', '''import glob, json
 from pathlib import Path
 tpu = bool(glob.glob('/dev/accel*') or glob.glob('/dev/vfio/[0-9]*'))
