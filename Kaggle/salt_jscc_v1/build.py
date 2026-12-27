@@ -91,7 +91,7 @@ if RUN == 'base':
 print('Continue from:', resume, '| Start from:', start, '| Warm start:', warm, '| Settings:', settings)
 run(sys.executable, '-m', 'pip', 'install', '-q', '--no-deps', 'lpips==0.1.4')'''),
          ('code', '''# Gate 0: learn 10 pictures by heart first. If this fails, stop: a long run would be wasted.
-if RUN == 'base' and resume is None:
+if RUN == 'base' and resume is None and not ENCODER.get('super'):      # the NAS network changes its design at every step
     run(sys.executable, '-m', 'salt_jscc.learn_by_heart', '--data', data, '--encoder', json.dumps(ENCODER))'''),
          ('code', '''command = [sys.executable, '-m', 'torch.distributed.run', '--standalone', f'--nproc_per_node={gpus}', '-m', 'salt_jscc.train', RUN,
            '--data', data, '--out', out, '--hours', HOURS]
@@ -111,7 +111,9 @@ if RUN != 'search':        # the search has printed its result above
         print('SCORE for comparing encoders (mean PSNR over the four ratios, 10 dB): %.3f dB' % (sum(v[f'faithful_1/{r}_10dB'] for r in (48, 24, 16, 12)) / 4))
     finished = torch.load(out / 'model.pt', map_location='cpu', weights_only=True)['finished']
     print('FINISHED' if finished else 'NOT FINISHED: attach this output to the same notebook and run it again')
-    if finished and (data / 'kodak').exists():
+    if RUN == 'base' and ENCODER.get('super'):
+        run(sys.executable, '-m', 'salt_jscc.nas', '--model', out / 'model.pt', '--data', data, '--out', out / 'nas.json')
+    elif finished and (data / 'kodak').exists():
         run(sys.executable, '-m', 'salt_jscc.evaluate', '--model', out / 'model.pt', '--data', data, '--set', 'kodak', '--out', out / 'test_kodak')''')]
 
 
