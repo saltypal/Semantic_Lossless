@@ -172,6 +172,11 @@ def swins(dim, heads, count, grow):
     return nn.Sequential(*(SwinBlock(dim, heads, 0 if i % 2 == 0 else WINDOW // 2, grow) for i in range(count)))
 
 
+def chosen(dim, blocks):
+    """Blocks picked by the search in nas.py, in order: (kind, grow, shift), for example ('swin', 1, 4) or ('conv', 1, 0)."""
+    return nn.Sequential(*(SwinBlock(dim, dim // 32, shift, grow) if kind == 'swin' else LightConv(dim, grow) for kind, grow, shift in blocks))
+
+
 def enlarge(a, b):
     return nn.Sequential(nn.Conv2d(a, 4 * b, 1), nn.PixelShuffle(2))
 
@@ -184,12 +189,13 @@ def flat(value, like):
 class Encoder(nn.Module):
     """Options, each kept only if a run shows that it helps: wavelet (kept), even power, mod, robust, and the shape:
     widths of the three stages (the last one a multiple of 32), and the number of blocks in the last stage, Swin or light conv.
+    `blocks` can also be a list, to build a winner of nas.py: see chosen().
     One width instead of three: all the work happens on 16x16 patches. That is about 4 times faster on a 4K picture."""
 
     def __init__(self, wavelet=False, even=False, mod=False, robust=False, widths=(48, 96, 160), blocks=2, swin=True):
         super().__init__()
         *early, c = widths
-        last = swins(c, c // 32, blocks, 2) if swin else nn.Sequential(*(LightConv(c, 2) for _ in range(blocks)))
+        last = chosen(c, blocks) if not isinstance(blocks, int) else swins(c, c // 32, blocks, 2) if swin else nn.Sequential(*(LightConv(c, 2) for _ in range(blocks)))
         self.head = nn.Sequential(ChannelNorm(c), nn.Conv2d(c, MOST, 1))
         self.mod = ChannelMod(*widths[-2:]) if mod else None
         self.robust = RobustMod(c) if robust else None

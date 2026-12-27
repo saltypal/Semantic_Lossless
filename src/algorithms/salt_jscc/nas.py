@@ -39,6 +39,12 @@ def key(d):
     return d['width'], tuple(tuple(b) for b in d['blocks'] if b[0] != 'none')
 
 
+def alone(d):
+    """The settings that build this design as a normal encoder, to train it alone."""
+    return {'wavelet': True, 'robust': True, 'widths': [d['width']],
+            'blocks': [[kind, grow, 0 if i % 2 == 0 or kind == 'conv' else 4] for i, (kind, grow) in enumerate(d['blocks']) if kind != 'none']}
+
+
 def count():
     """How many truly different designs there are."""
     kinds = (len(KINDS) - 1) * len(GROWS)

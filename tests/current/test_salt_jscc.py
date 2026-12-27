@@ -140,6 +140,33 @@ def test_the_detail_loss_reaches_the_encoder_and_leaves_no_trace(data, tmp_path)
     assert load(tmp_path / 'detail/model.pt').base.probe is None
 
 
+def test_nas_winner_alone_is_the_same_network_as_inside_the_shared_one():
+    from src.algorithms.salt_jscc.model import Encoder
+    big, x, at = nas.SuperEncoder().eval(), torch.rand(1, 3, 128, 128), (torch.tensor([64]), torch.tensor([7.]))
+    torch.nn.init.normal_(big.robust.scale.weight, std=.01)
+    d = {'width': 160, 'blocks': [('none', 2), ('swin', 1), ('swin', 1), ('none', 1), ('conv', 1), ('none', 2)]}
+    assert nas.alone(d)['blocks'] == [['swin', 1, 4], ['swin', 1, 0], ['conv', 1, 0]]
+    big.design, small_, c = d, Encoder(**nas.alone(d)).eval(), 160
+    old = {'stage1.' + k.removeprefix('waves.'): v for k, v in big.state_dict().items() if k.startswith('waves.')}
+    old |= {'stage3.0.weight': big.start.weight, 'stage3.0.bias': big.start.bias, 'head.0.weight': big.last.weight, 'head.0.bias': big.last.bias,
+            'head.1.weight': big.head.weight, 'head.1.bias': big.head.bias} | {'robust.' + k: v for k, v in big.robust.state_dict().items()}
+    for i, (place, kind) in enumerate(((1, 'swin'), (2, 'swin'), (4, 'conv'))):
+        p = big.places[place]
+        old |= {f'stage3.1.{i}.{k}': v for k, v in getattr(p, kind).state_dict().items()}
+        if kind == 'swin':
+            for part in ('weight', 'bias'):
+                old[f'stage3.1.{i}.qkv.{part}'] = torch.cat([getattr(getattr(p, n), part)[:c][(slice(None), slice(c)) if part == 'weight' else slice(None)] for n in 'qkv'])
+    want = small_.state_dict()
+    cut = {k: old[k].detach()[tuple(slice(n) for n in v.shape)] for k, v in want.items()}
+    half = big.robust.told[2]                       # its first half is `grow`, its second half is `move`
+    for part in ('weight', 'bias'):
+        a, b = getattr(half, part).detach().chunk(2)
+        cut[f'robust.told.2.{part}'] = torch.cat([a[:c], b[:c]])
+    small_.load_state_dict(cut)
+    with torch.no_grad():
+        assert torch.allclose(small_(x, *at), big(x, *at), atol=1e-4)
+
+
 def test_nas_evolution_finds_a_known_best():
     want = {'width': 128, 'blocks': [('conv', 1)] * nas.PLACES}
     judge = lambda d: {'value': (d['width'] == want['width']) + sum(tuple(b) == ('conv', 1) for b in d['blocks'])}
