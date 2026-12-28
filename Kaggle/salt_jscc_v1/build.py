@@ -121,13 +121,15 @@ TPU = [('markdown', '''# SALT-JSCC: the Swin stage on a TPU
 Turn on **TPU v5e-8** and **Internet**, and attach the output of step 1.
 A run that stops at the time limit continues by itself when its output is attached. To start a new schedule on trained
 weights, attach that run too and put its folder name in `START`.
-Without a TPU it only rehearses: the same compiler on the processor, a few tiny steps.'''),
+Kaggle gives TPUs only to accounts with a verified identity; without one it silently starts an ordinary machine.'''),
        ('code', '''RUNS = {'speed64': ['steps=400', 'batch=64', 'check_pictures=4'], 'speed128': ['steps=400', 'batch=128', 'check_pictures=4']}
 ENCODER = {'light': {}, 'map': True, 'heavy': True}
 START = ''              # folder name of an earlier run
+REHEARSAL = False       # True: a few tiny steps on the processor, without a TPU
 HOURS = 0.7             # limit for each run'''), ('code', GET_CODE), ('code', '''import glob, json
 from pathlib import Path
 tpu = bool(glob.glob('/dev/accel*') or glob.glob('/dev/vfio/[0-9]*'))
+assert tpu or REHEARSAL, 'Kaggle gave no TPU. The account may need identity verification: Kaggle, Settings'
 os.environ['PJRT_DEVICE'] = 'TPU' if tpu else 'CPU'
 test = 'import torch, torch_xla; print(torch.__version__, torch_xla.__version__)'
 if subprocess.run([sys.executable, '-c', test]).returncode:

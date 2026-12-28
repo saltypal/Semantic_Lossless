@@ -25,7 +25,7 @@ def build(run, user, encoder='{}', pictures=None, inputs=(), changes=(), hours=1
     if first:
         cell['source'] = [f"SET = {'flickr' if run.endswith('flickr') else 'main'!r}"]
     elif tpu:
-        new = {'START': f'START = {start!r}\n'}
+        new = {'START': f'START = {start!r}\n', 'REHEARSAL': f'REHEARSAL = {run == "tpu_rehearsal"}\n'}
         if encoder != '{}':
             new['ENCODER'] = f'ENCODER = {json.loads(encoder)!r}\n'
         if run == 'tpu_base':                       # the folder of the run is named after --part, so that later runs can find it
