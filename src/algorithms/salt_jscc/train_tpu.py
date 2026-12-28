@@ -1,6 +1,7 @@
 """Trains the base stage (Swin encoder and decoder) on a Kaggle TPU. Same networks, loss, pictures and settings as train.py.
 
     python -m salt_jscc.train_tpu --data DATA --out RUN --set steps=600
+    python -m salt_jscc.train_tpu --data DATA --out RUN --start EARLIER/model.pt      # a new schedule on trained weights
 
 model.pt has the same form as on a GPU, so the GAN can start from it there. last.pt continues only on
 the same number of TPU cores. A TPU compiles the whole step first and again whenever a shape changes: the log therefore
@@ -40,7 +41,7 @@ def clip(parameters, most=1.):
     return 1. - good.float()
 
 
-def work(_, data, out, o, resume, hours):
+def work(_, data, out, o, resume, hours, start=None):
     import torch_xla
     import torch_xla.core.xla_model as xm
     import torch_xla.debug.metrics as metrics
@@ -52,7 +53,7 @@ def work(_, data, out, o, resume, hours):
         raise SystemExit(f'The batch must divide evenly over {world} TPU cores')
     out.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(o['seed'])                    # every core starts from the same network
-    stage = BaseStage(o, device, None)
+    stage = BaseStage(o, device, None if resume else start)
     net, first, spent = stage.nets['main'], 0, 0.
     average, old = copy.deepcopy(net), None
     if resume:
@@ -145,10 +146,11 @@ def work(_, data, out, o, resume, hours):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--data', required=True), p.add_argument('--out', required=True), p.add_argument('--resume', help='last.pt of a TPU run')
+    p.add_argument('--start', help='model.pt of an earlier run with the same networks')
     p.add_argument('--hours', type=float, default=8.), p.add_argument('--set', nargs='*', default=[], metavar='NAME=VALUE')
     a = p.parse_args()
     import torch_xla.distributed.xla_multiprocessing as xmp
-    xmp.spawn(work, args=(a.data, a.out, options_for('base', a.set), a.resume, a.hours))
+    xmp.spawn(work, args=(a.data, a.out, options_for('base', a.set), a.resume, a.hours, a.start))
 
 
 if __name__ == '__main__':

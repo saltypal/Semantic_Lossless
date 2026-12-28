@@ -182,7 +182,9 @@ def enlarge(a, b):
 
 
 def flat(value, like):
-    """One number per picture -> a constant map with the size of `like`."""
+    """One number per picture -> a constant map with the size of `like`. A map per patch is only enlarged."""
+    if value.dim() == 4:
+        return F.interpolate(value.to(like.dtype), like.shape[-2:], mode='nearest')
     return value.view(-1, 1, 1, 1).to(like.dtype).expand(-1, 1, *like.shape[-2:])
 
 
@@ -218,17 +220,20 @@ class Encoder(nn.Module):
 
 
 class Decoder(nn.Module):
-    def __init__(self, told_size=False):
+    """The standard sizes are V1 and V2. The receiver is a base station, so V3 makes it wider and deeper (HEAVY)."""
+    HEAVY = {'widths': (512, 384, 192), 'blocks': (12, 6, 4)}
+
+    def __init__(self, told_size=False, values=MOST, widths=(384, 256, 160), blocks=(6, 4, 2)):
         super().__init__()
-        self.told_size = told_size
-        self.start, self.a = nn.Conv2d(MOST + 1 + told_size, 384, 1), swins(384, 12, 6, 4)
-        self.up1, self.b = enlarge(384, 256), swins(256, 8, 4, 4)
-        self.up2, self.c = enlarge(256, 160), swins(160, 5, 2, 4)
-        self.up3, self.d = enlarge(160, 64), nn.Sequential(LightConv(64, 2), LightConv(64, 2))
+        self.told_size, (a, b, c) = told_size, widths
+        self.start, self.a = nn.Conv2d(values + 1 + told_size, a, 1), swins(a, a // 32, blocks[0], 4)
+        self.up1, self.b = enlarge(a, b), swins(b, b // 32, blocks[1], 4)
+        self.up2, self.c = enlarge(b, c), swins(c, c // 32, blocks[2], 4)
+        self.up3, self.d = enlarge(c, 64), nn.Sequential(LightConv(64, 2), LightConv(64, 2))
         self.finish = nn.Sequential(nn.Conv2d(64, 12, 3, padding=1), nn.PixelShuffle(2))
 
     def forward(self, received, snr_db, length=None):
-        """received: B x 128 x h x w, unsent values are 0. Returns x0 and features for the generator."""
+        """received: B x values x h x w, unsent values are 0. length: per picture, or per patch if a map was sent. Returns x0 and features for the generator."""
         told = [flat(snr_db / 10, received)] + ([flat(length / MOST, received)] if self.told_size else [])
         z = self.a(self.start(torch.cat([received, *told], 1)))
         z = self.c(self.up2(self.b(self.up1(z))))
@@ -238,9 +243,9 @@ class Decoder(nn.Module):
 class Generator(nn.Module):
     NOISE = 8
 
-    def __init__(self, dim=128, blocks=8):
+    def __init__(self, dim=128, blocks=8, z=160):
         super().__init__()
-        self.start = nn.Conv2d(48 + 160 + 1 + self.NOISE + 1, dim, 1)
+        self.start = nn.Conv2d(48 + z + 1 + self.NOISE + 1, dim, 1)
         self.body, self.finish = nn.Sequential(*(LightConv(dim, 4) for _ in range(blocks))), nn.Conv2d(dim, 48, 3, padding=1)
         nn.init.zeros_(self.finish.weight), nn.init.zeros_(self.finish.bias)        # begins as "add nothing"
 

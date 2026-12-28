@@ -2,7 +2,7 @@
 
     python -m salt_jscc.evaluate --model RUN/model.pt --data DATA --set kodak --out RUN/test_kodak
 
-Every ratio counts all symbols. PSNR after rounding to 8 bits; pictures cut to a multiple of 128.
+Every ratio counts all symbols, the map included. PSNR after rounding to 8 bits; pictures cut to a multiple of 128.
 """
 import argparse
 import json
@@ -13,7 +13,6 @@ from PIL import Image
 import torch
 
 from .data import Pictures, to_float, whole
-from .link import symbols
 from .model import LENGTHS
 from .system import load
 from .train import psnr
@@ -35,7 +34,9 @@ def test(model, pictures, device, snrs, seeds, distance=None, fading=False, keep
                     with torch.autocast(device.type, torch.float16, enabled=device.type == 'cuda'):
                         out = model(x, n, torch.tensor([float(snr)], device=device), fading=fading,
                                     generator=torch.Generator(device).manual_seed(1000 * seed + i))
-                    row = {'picture': name, 'ratio': f'1/{ratio}', 'snr': snr, 'seed': seed, 'symbols': symbols(*x.shape[-2:], ratio)}
+                    row = {'picture': name, 'ratio': f'1/{ratio}', 'snr': snr, 'seed': seed, 'symbols': round(float(model.base.used[0]), 1)}
+                    if row['symbols'] > x.shape[-2] * x.shape[-1] * 3 / ratio + 1:
+                        raise SystemExit(f'{name}: {row["symbols"]} symbols are more than 1/{ratio} allows')
                     for k in ('faithful', 'final'):
                         if k in out:
                             y = (out[k].clamp(0, 1) * 255).round() / 255

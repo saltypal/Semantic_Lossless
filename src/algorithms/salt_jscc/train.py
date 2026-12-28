@@ -27,6 +27,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from .data import Crops, Pictures, to_float, whole
+from .light import block_error
 from .model import LENGTHS, MOST, Judge
 from .system import Base, Salt, grow, load
 
@@ -128,6 +129,9 @@ class BaseStage:
         if self.o['detail']:
             probe = psnr_loss(self.nets['main'].guess, x)
             value, parts['probe_psnr'] = value + self.o['detail'] * probe, -probe.detach()
+        if self.nets['main'].planner is not None:   # the map learns to guess the error that really came out
+            miss = (self.nets['main'].guess - block_error(x0.detach(), x)).square().mean()
+            value, parts['map_miss'] = value + .1 * miss, miss.detach()
         return value, parts
 
     def groups(self, o):

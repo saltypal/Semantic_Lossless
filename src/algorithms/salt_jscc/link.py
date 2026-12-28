@@ -10,14 +10,16 @@ from .model import LENGTHS, MOST
 
 
 def keep(length, like):
-    """1 for the values that are sent, 0 for the rest. length: one number per picture."""
+    """1 for the values that are sent, 0 for the rest. length: one number per picture, or one per patch (B x 1 x h x w)."""
+    if length.dim() == 4:
+        return (torch.arange(like.shape[1], device=like.device).view(1, -1, 1, 1) < length).float()
     return (torch.arange(like.shape[1], device=like.device)[None] < length.view(-1, 1)).float()[:, :, None, None]
 
 
 def scale(values, mask):
     """Average power 1 per picture, over the values that are really sent. The receiver is not told the factor."""
     values = values.float() * mask
-    power = values.square().sum((1, 2, 3)) / (mask.sum((1, 2, 3)) * values.shape[-1] * values.shape[-2])
+    power = values.square().sum((1, 2, 3)) / mask.expand_as(values).sum((1, 2, 3))
     return values / power.clamp_min(1e-12).sqrt().view(-1, 1, 1, 1)
 
 
@@ -38,13 +40,18 @@ def symbols(height, width, ratio):
 
 
 def pack(values, length):
-    """What really goes on the air for one picture: a vector of complex symbols."""
-    v = values[0, :length].reshape(-1, 2)
+    """What really goes on the air for one picture: a vector of complex symbols. length: a number, or a map per patch."""
+    v = values[0, :length].reshape(-1, 2) if isinstance(length, int) else \
+        values[0].permute(1, 2, 0)[keep(length, values)[0].permute(1, 2, 0) > 0].view(-1, 2)
     return torch.complex(v[:, 0], v[:, 1]) / 2 ** .5
 
 
-def unpack(received, height, width, length):
+def unpack(received, height, width, length, most=MOST):
     v, h, w = torch.view_as_real(received).flatten() * 2 ** .5, height // 16, width // 16
-    values = v.new_zeros(1, MOST, h, w)
+    values = v.new_zeros(1, most, h, w)
+    if not isinstance(length, int):                 # the map tells the receiver which patch every value belongs to
+        by_patch = values[0].permute(1, 2, 0).contiguous()
+        by_patch[keep(length, values)[0].permute(1, 2, 0) > 0] = v
+        return by_patch.permute(2, 0, 1)[None]
     values[0, :length] = v.view(length, h, w)
     return values

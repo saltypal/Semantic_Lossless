@@ -118,10 +118,13 @@ if RUN != 'search':        # the search has printed its result above
 
 
 TPU = [('markdown', '''# SALT-JSCC: the Swin stage on a TPU
-Backup for when no GPU is free. Turn on **TPU v5e-8** and **Internet**, and attach the output of step 1.
+Turn on **TPU v5e-8** and **Internet**, and attach the output of step 1.
+A run that stops at the time limit continues by itself when its output is attached. To start a new schedule on trained
+weights, attach that run too and put its folder name in `START`.
 Without a TPU it only rehearses: the same compiler on the processor, a few tiny steps.'''),
-       ('code', '''RUNS = {'speed16': ['steps=600', 'batch=16', 'check_pictures=8'], 'speed64': ['steps=600', 'batch=64', 'check_pictures=8']}
-ENCODER = {'wavelet': True}
+       ('code', '''RUNS = {'speed64': ['steps=400', 'batch=64', 'check_pictures=4'], 'speed128': ['steps=400', 'batch=128', 'check_pictures=4']}
+ENCODER = {'light': {}, 'map': True, 'heavy': True}
+START = ''              # folder name of an earlier run
 HOURS = 0.7             # limit for each run'''), ('code', GET_CODE), ('code', '''import glob, json
 from pathlib import Path
 tpu = bool(glob.glob('/dev/accel*') or glob.glob('/dev/vfio/[0-9]*'))
@@ -141,9 +144,14 @@ assert (data / 'main').exists() and (data / 'validation').exists(), 'Attach the 
         settings = ['steps=12', 'batch=2', 'crop=128', 'print_every=3', 'check_pictures=1']
     out = Path('/kaggle/working') / name
     old = [p for p in Path('/kaggle/input').rglob('last.pt') if p.parent.name == name]
+    begin = [p for p in Path('/kaggle/input').rglob('model.pt') if START and p.parent.name == START]
+    assert begin or not START, f'Attach the output of {START}'
     run(sys.executable, '-m', 'salt_jscc.train_tpu', '--data', data, '--out', out, '--hours', HOURS,
-        *(['--resume', old[0]] if old else []), '--set', *settings, 'encoder=' + json.dumps(ENCODER))
+        *(['--resume', old[0]] if old else ['--start', begin[0]] if begin else []), '--set', *settings, 'encoder=' + json.dumps(ENCODER))
     run(sys.executable, '-c', f"from salt_jscc.system import load; load('{out}/model.pt'); print('model.pt opens in the normal code')")
+    import torch
+    if not name.startswith('speed') and torch.load(out / 'model.pt', map_location='cpu', weights_only=True)['finished'] and (data / 'kodak').exists():
+        run(sys.executable, '-m', 'salt_jscc.evaluate', '--model', out / 'model.pt', '--data', data, '--set', 'kodak', '--seeds', '1', '--no-lpips', '--out', out / 'test_kodak')
     if not tpu:
         break''')]
 
